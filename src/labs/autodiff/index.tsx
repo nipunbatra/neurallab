@@ -252,7 +252,7 @@ function GradCheck({ g, env, h, setH, nodes }: { g: Graph; env: Record<string, n
   return (
     <div className="stack">
       <div className="scroll-x"><table className="data">
-        <thead><tr><th>Variable</th><th className="n">Backpropagation</th><th className="n">Finite difference</th><th className="n">Relative error</th><th /></tr></thead>
+        <thead><tr><th>Variable</th><th className="n">Backpropagation</th><th className="n">Finite difference</th><th className="n">Relative error</th><th><span className="sr">Verdict</span></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.v}><td>{pretty(r.v)}</td><td className="n">{fmt(r.auto, 6)}</td><td className="n">{fmt(r.fd, 6)}</td><td className="n">{r.err.toExponential(1).replace('-', '−')}</td><td>{r.err < 1e-4 ? 'agrees' : 'differs'}</td></tr>)}</tbody>
       </table></div>
       <Slider label="Step h" value={h} min={1e-12} max={0.1} log onChange={setH} />

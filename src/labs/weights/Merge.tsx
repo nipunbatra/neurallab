@@ -101,7 +101,7 @@ function Average({ models, A }: { models: Entry[]; A: Entry }) {
     <Panel w={6} title="Average several" note="Averaging snapshots of one run is stochastic weight averaging. Averaging separate runs needs matching first." actions={r && <Keep name={`Average of ${used.length}`} note={r.sLined && r.sLined.val < r.sPlain.val ? 'Matched to the first, then averaged' : 'Plain average'} config={A.config} state={r.sLined && r.sLined.val < r.sPlain.val ? r.lined! : r.plain} />}>
       <div className="row" style={{ marginBottom: 8 }}>{ok.map((m) => <Check key={m.id} label={m.name} checked={!off.includes(m.id)} onChange={(v) => setOff(v ? off.filter((x) => x !== m.id) : [...off, m.id])} />)}</div>
       {!r ? <p className="muted">Choose at least two networks.</p> : <div className="scroll-x"><table className="data">
-        <thead><tr><th /><th className="n">Training loss</th><th className="n">Validation loss</th><th className="n">Validation {metricName(A.config)}</th></tr></thead>
+        <thead><tr><th>Network</th><th className="n">Training loss</th><th className="n">Validation loss</th><th className="n">Validation {metricName(A.config)}</th></tr></thead>
         <tbody>{used.map((m) => row(m.name, score(A.config, m.state)))}{row('Plain average', r.sPlain, true)}{r.sLined && row('Matched to the first, then averaged', r.sLined, true)}</tbody>
       </table></div>}
       <p className="small muted" style={{ marginTop: 8 }}>Scores use the data of {A.name}. Keeping saves whichever average has the lower validation loss.</p>

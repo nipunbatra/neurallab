@@ -90,7 +90,7 @@ export function LayerTable({ cfg }: { cfg: CnnConfig }) {
         <table className="data">
           <thead><tr><th>Convolutional network</th><th className="n">Output shape</th><th className="n">Parameters</th><th className="n">Multiplications per image</th><th className="n">Pixels each value sees</th></tr></thead>
           <tbody>{rows(p.cnn, p.info, true)}<tr><td><b>Total</b></td><td /><td className="n"><b>{int(p.info.totalParams)}</b></td><td className="n"><b>{int(p.info.totalMacs)}</b></td><td /></tr></tbody>
-          <thead><tr><th style={{ paddingTop: '1rem' }}>Dense network</th><th /><th /><th /><th /></tr></thead>
+          <thead><tr><th style={{ paddingTop: '1rem' }}>Dense network</th><td colSpan={4} /></tr></thead>
           <tbody>{rows(p.dense, p.denseInfo, false)}<tr><td><b>Total</b></td><td /><td className="n"><b>{int(p.denseInfo.totalParams)}</b></td><td className="n"><b>{int(p.denseInfo.totalMacs)}</b></td><td /></tr></tbody>
         </table>
       </div>

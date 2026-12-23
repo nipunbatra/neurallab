@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react';
 import { useWidth } from './controls';
 import { fmt, tickLabel, ticks } from './format';
-import { useColors, type Colors } from './theme';
+import { useColors, type Colors, textOn } from './theme';
 
 export interface Domain { x0: number; x1: number; y0: number; y1: number }
 
@@ -535,8 +535,7 @@ export function Heatmap(p: {
         ctx.fillRect(gutter + q * cell, top + r * cell, cell - g + (g ? 0 : 0.4), cell - g + (g ? 0 : 0.4));
         if (p.showValues && cell >= 26) {
           const m = ctx.fillStyle as string;
-          const lum = parseInt(m.slice(1, 3), 16) * 0.3 + parseInt(m.slice(3, 5), 16) * 0.59 + parseInt(m.slice(5, 7), 16) * 0.11;
-          ctx.fillStyle = lum > 140 ? '#10262d' : '#fff';
+          ctx.fillStyle = textOn([1, 3, 5].map((i) => parseInt(m.slice(i, i + 2), 16)).join(' '));
           ctx.textAlign = 'center';
           ctx.fillText(f(v), gutter + (q + 0.5) * cell, top + (r + 0.5) * cell);
         }

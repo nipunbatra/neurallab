@@ -116,7 +116,7 @@ export function Mistakes({ info, snap, setSource }: { info: CnnStatic; snap: Cnn
             const v = counts[r * 10 + q];
             const on = cell?.[0] === r && cell[1] === q;
             const a = shade[r * 10 + q] / Math.max(4, ...shade);
-            return <td key={q}><button type="button" disabled={v === 0} aria-pressed={on} aria-label={`${r} read as ${q}: ${v}`} data-diag={r === q || undefined} style={a > 0 ? { background: `color-mix(in oklab, var(--c3) ${Math.round(14 + 60 * a)}%, var(--panel))` } : undefined} onClick={() => setCell(on ? null : [r, q])}>{v || ''}</button></td>;
+            return <td key={q}><button type="button" disabled={v === 0} aria-pressed={on} aria-label={`${r} read as ${q}: ${v}`} data-diag={r === q || undefined} style={a > 0 ? { background: `color-mix(in oklab, var(--c3) ${Math.round(14 + 46 * a)}%, var(--panel))` } : undefined} onClick={() => setCell(on ? null : [r, q])}>{v || ''}</button></td>;
           })}</tr>
         ))}</tbody>
       </table>
@@ -127,7 +127,7 @@ export function Mistakes({ info, snap, setSource }: { info: CnnStatic; snap: Cnn
       {list.length === 0 ? <p className="small muted">None.</p> : (
         <div className="cnn-gallery">
           {list.slice(0, 12).map((i) => (
-            <button key={i} type="button" onClick={() => setSource({ kind: 'val', i })} aria-label={`Inspect this ${info.valY[i]}, read as ${pred[i]}`}>
+            <button key={i} type="button" onClick={() => setSource({ kind: 'val', i })} aria-label={`Inspect this ${info.valY[i]}, read as ${info.valY[i] === pred[i] ? `itself, ${pct(confidence[i], 0)}` : `${pred[i]}, ${pct(confidence[i], 0)}`}`}>
               <Pixels data={valImage(info, i)} h={info.size} w={info.size} width={48} label="" />
               <span className="small">{info.valY[i] === pred[i] ? pct(confidence[i], 0) : `${pred[i]}, ${pct(confidence[i], 0)}`}</span>
             </button>

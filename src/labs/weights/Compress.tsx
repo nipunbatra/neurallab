@@ -93,7 +93,7 @@ function Tools({ e }: { e: Entry }) {
       </Panel>
       <Panel w={5} title="The changed network" actions={<Keep name={name} note={`Made from ${e.name}`} config={e.config} state={state} />}>
         <table className="data">
-          <thead><tr><th /><th className="n">Original</th><th className="n">Changed</th></tr></thead>
+          <thead><tr><th><span className="sr">Measure</span></th><th className="n">Original</th><th className="n">Changed</th></tr></thead>
           <tbody>
             <tr><td>Training loss</td><td className="n">{fmt(base.train)}</td><td className="n">{fmt(now.train)}</td></tr>
             <tr><td>Validation loss</td><td className="n">{fmt(base.val)}</td><td className="n">{fmt(now.val)}</td></tr>

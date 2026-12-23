@@ -76,7 +76,7 @@ export function Pixels(p: {
     const [r, q] = p.at ?? [p.h >> 1, p.w >> 1];
     p.onPoint!(Math.max(0, Math.min(p.h - 1, r + d[0])), Math.max(0, Math.min(p.w - 1, q + d[1])));
   };
-  const canvas = <canvas ref={ref} style={{ width: p.width, height, borderRadius: 3, ...p.style }} aria-hidden={p.onPoint ? true : undefined} role={p.onPoint ? undefined : 'img'} aria-label={p.onPoint ? undefined : p.label} />;
+  const canvas = <canvas ref={ref} style={{ width: p.width, height, borderRadius: 3, ...p.style }} aria-hidden={p.onPoint || !p.label ? true : undefined} role={p.onPoint || !p.label ? undefined : 'img'} aria-label={p.onPoint ? undefined : p.label} />;
   if (!p.onPoint) return canvas;
   return (
     <button type="button" className="cnn-pixels" aria-label={p.label} onPointerMove={(e) => { if (e.pointerType === 'mouse' || e.buttons) point(e); }} onPointerDown={point} onKeyDown={move}>{canvas}</button>

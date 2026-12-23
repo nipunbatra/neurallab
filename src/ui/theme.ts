@@ -119,8 +119,8 @@ export function sequentialCss(c: Colors, v: number): string {
   const i = Math.round(Math.max(0, Math.min(1, v)) * 255) * 3;
   return `rgb(${c.sequential[i]} ${c.sequential[i + 1]} ${c.sequential[i + 2]})`;
 }
-/** Black or white, whichever reads better on an rgb() string. */
+/** Black or white, whichever contrasts more with an rgb() string. The better one always reaches 4.5 to 1. */
 export function textOn(css: string): string {
   const [r, g, b] = css.match(/[\d.]+/g)!.map(Number);
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.3 ? '#10262d' : '#ffffff';
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.179 ? '#000000' : '#ffffff';
 }
