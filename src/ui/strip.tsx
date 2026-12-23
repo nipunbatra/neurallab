@@ -49,7 +49,7 @@ function Rows(p: StripProps) {
           </div>
         );
       })}
-      <div className="strip-row axis"><div /><div ref={ref}><svg width={W} height={34} className="chart" aria-hidden>{T.map((t) => <text key={t} x={x(t)} y={13} textAnchor="middle">{f(t)}</text>)}<text x={W / 2} y={29} textAnchor="middle">{p.axis}</text></svg></div><div /></div>
+      <div className="strip-row axis"><div /><div ref={ref}><svg width={W} height={34} className="chart" style={{ overflow: 'visible' }} aria-hidden>{T.map((t) => <text key={t} x={x(t)} y={13} textAnchor="middle">{f(t)}</text>)}<text x={W / 2} y={29} textAnchor="middle">{p.axis}</text></svg></div><div /></div>
       <p className="small muted">Faint dots are single runs. The tall bar is their mean and the line its 95% confidence interval.{p.reference ? ` Dashed: ${p.reference.label}.` : ''}</p>
     </div>
   );

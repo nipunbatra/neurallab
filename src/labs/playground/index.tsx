@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense, lazy } from 'react';
 import { decode, diff, encode, merge } from '../../lib/share';
 import { useRoute } from '../../lib/router';
 import { defaultConfig, type LabConfig } from '../../nn/session';
@@ -11,12 +11,14 @@ import { NetworkSection } from './Network';
 import { CurvesPanel, PredictionPanel, RunMessage } from './Outputs';
 import { Setup } from './Setup';
 import { ExportDialog } from '../../export/ExportDialog';
-import { LessonStrip } from '../../lessons/LessonStrip';
 
 export async function shareLink(c: LabConfig, lesson?: string | null): Promise<string> {
   const d = diff(c, defaultConfig) ?? {};
   return `${location.origin}${location.pathname}#/playground?${lesson ? `lesson=${lesson}&` : ''}c=${await encode(d)}`;
 }
+
+// Lessons bring their own experiments along, so they load only when someone arrives from one.
+const LessonStrip = lazy(() => import('../../lessons/LessonStrip').then((m) => ({ default: m.LessonStrip })));
 
 export default function Playground() {
   const s = usePlayground();
@@ -59,7 +61,7 @@ export default function Playground() {
   return (
     <div className="page">
       <h1 className="sr">Playground</h1>
-      {lesson && <LessonStrip id={lesson} />}
+      {lesson && <Suspense fallback={null}><LessonStrip id={lesson} /></Suspense>}
       <div className="transport" role="toolbar" aria-label="Training controls">
         <Button variant="primary" icon={s.running ? 'pause' : 'play'} onClick={s.toggle} style={{ minWidth: '6.4rem' }}>{s.running ? 'Pause' : 'Train'}</Button>
         <span className="row tight">

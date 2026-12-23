@@ -1,0 +1,14 @@
+/* Two independent columns; on a phone they merge and `order` decides what comes first. */
+.rep-col { display: grid; gap: 0.8rem; align-content: start; }
+.rep-col > * { min-width: 0; }
+.rep-near { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 0.4rem; }
+.rep-near button, .rep-near div { display: grid; gap: 2px; justify-items: center; border: 0; background: none; padding: 2px; border-radius: 5px; font-size: 0.85rem; color: var(--ink-2); min-width: 0; }
+.rep-near button:hover { background: var(--sunk); }
+.rep-near .shared { color: var(--ink); font-weight: 600; }
+.rep-grid { display: grid; gap: 0.5rem; min-width: 640px; align-items: start; }
+.rep-grid > .head { font-weight: 550; font-size: 0.92rem; color: var(--ink-2); }
+.rep-grid .cell { display: grid; gap: 2px; min-width: 0; font-size: 0.85rem; }
+@media (max-width: 760px) {
+  .rep-col { display: contents; }
+  .rep-col > * { grid-column: 1 / -1; }
+}

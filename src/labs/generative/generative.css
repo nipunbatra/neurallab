@@ -1,0 +1,7 @@
+/* Two independent columns, so panels of different heights leave no holes. */
+.gen-col { display: grid; gap: 0.8rem; align-content: start; }
+.gen-col > * { min-width: 0; }
+@media (max-width: 760px) {
+  .gen-col { display: contents; }
+  .gen-col > * { grid-column: 1 / -1; }
+}

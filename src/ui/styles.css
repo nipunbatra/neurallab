@@ -411,3 +411,4 @@ tr[aria-selected='true'] td { background: var(--sunk); font-weight: 600; }
 .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 0.4rem; vertical-align: -1px; }
 table.runs td { white-space: nowrap; }
 table.data thead .linkish { font: inherit; color: inherit; }
+.lesson-strip { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; flex-wrap: wrap; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.9rem; }
