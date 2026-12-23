@@ -140,9 +140,8 @@ export function CurvesPanel() {
 }
 
 export function RunMessage() {
-  const { snap, error } = usePlayground();
-  const text = error ?? snap?.message;
+  const text = usePlayground((s) => s.snap?.message);
   if (!text) return null;
-  return <div style={{ marginBottom: '0.8rem' }}><Note kind={error || text.startsWith('Training diverged') ? 'bad' : 'good'}>{text}</Note></div>;
+  return <div style={{ marginBottom: '0.8rem' }}><Note kind={text.startsWith('Training diverged') ? 'bad' : 'good'}>{text}</Note></div>;
 }
 export { Icon };

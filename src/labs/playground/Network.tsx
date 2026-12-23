@@ -224,7 +224,7 @@ export function NetworkSection() {
     if (l) s.select({ kind: 'weight', id: l.key, from: l.i, to: l.j });
   };
 
-  if (!info || !snap) return <Panel title="Network"><p className="muted">{s.error ?? 'Setting up the network.'}</p></Panel>;
+  if (!info || !snap) return <Panel title="Network"><p className="muted">{s.error ? 'The network appears here once the settings work.' : 'Setting up the network.'}</p></Panel>;
   const custom = !!config.graph;
   const hidden = config.net.hidden;
   const setHidden = (h: number[]) => s.patch((k) => ({ ...k, net: { ...k.net, hidden: h } }));

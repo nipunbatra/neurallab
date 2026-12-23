@@ -4,7 +4,7 @@ import { useRoute } from '../../lib/router';
 import { defaultConfig, type LabConfig } from '../../nn/session';
 import { checkConfig } from '../../nn/validate';
 import { usePlayground } from '../../store/playground';
-import { Button, Level, Modal, Segmented, Stats, download, toast } from '../../ui/controls';
+import { Button, Level, Modal, Note, Segmented, Stats, download, toast } from '../../ui/controls';
 import { duration, fmt, int } from '../../ui/format';
 import { usePrefs } from '../../ui/theme';
 import { Inspector } from './Inspector';
@@ -60,10 +60,10 @@ export default function Playground() {
     await navigator.clipboard.writeText(url).then(() => toast('Link copied. It rebuilds this exact experiment.'), () => { history.replaceState(null, '', url); toast('The address bar now holds the link to this experiment.'); });
   };
   const tools = <>
-    <Level from="advanced"><Button size="sm" onClick={() => setDialog('checkpoints')}>Checkpoints{s.checkpoints.length ? ` (${s.checkpoints.length})` : ''}</Button></Level>
-    <Button size="sm" icon="save" onClick={async () => { const r = await s.saveRun(); toast(`Saved "${r.name}" to Experiments.`); }}>Save run</Button>
+    <Level from="advanced"><Button size="sm" disabled={!s.info} onClick={() => setDialog('checkpoints')}>Checkpoints{s.checkpoints.length ? ` (${s.checkpoints.length})` : ''}</Button></Level>
+    <Button size="sm" icon="save" disabled={!s.info} onClick={async () => { const r = await s.saveRun(); toast(`Saved "${r.name}" to Experiments.`); }}>Save run</Button>
     <Button size="sm" icon="link" onClick={share}>Copy link</Button>
-    <Button size="sm" icon="code" onClick={() => setDialog('export')}>Export</Button>
+    <Button size="sm" icon="code" disabled={!s.info} onClick={() => setDialog('export')}>Export</Button>
   </>;
   return (
     <div className="page">
@@ -72,9 +72,9 @@ export default function Playground() {
       <div className="transport" role="toolbar" aria-label="Training controls">
         <Button variant="primary" icon={s.running ? 'pause' : 'play'} disabled={!s.info} onClick={s.toggle} style={{ minWidth: '6.4rem' }}>{s.running ? 'Pause' : 'Train'}</Button>
         <span className="row tight">
-          <Button icon="step" aria-label="Step one batch (B)" onClick={() => s.send({ type: 'stepBatch' })} />
-          <Button icon="epoch" aria-label="Step one epoch (E)" onClick={() => s.send({ type: 'stepEpoch' })} />
-          <Button icon="reset" aria-label="Reset weights (R)" onClick={() => s.send({ type: 'reset' })} />
+          <Button icon="step" disabled={!s.info} aria-label="Step one batch (B)" onClick={() => s.send({ type: 'stepBatch' })} />
+          <Button icon="epoch" disabled={!s.info} aria-label="Step one epoch (E)" onClick={() => s.send({ type: 'stepEpoch' })} />
+          <Button icon="reset" disabled={!s.info} aria-label="Reset weights (R)" onClick={() => s.send({ type: 'reset' })} />
         </span>
         <span className="hide-sm"><Segmented label="Speed" value={s.speed} onChange={s.setSpeed} options={[{ value: 1, label: 'Slow' }, { value: 2, label: 'Normal' }, { value: 3, label: 'Fastest' }]} /></span>
         <Stats items={[
@@ -85,6 +85,7 @@ export default function Playground() {
         ]} />
         <span className="grow" />
         <span className="row tight hide-sm">{tools}</span>
+        {s.error && <div style={{ flexBasis: '100%' }}><Note kind="bad">{s.error}</Note></div>}
       </div>
       <div className="row tight show-sm" style={{ marginBottom: '0.7rem' }}>{tools}</div>
       <RunMessage />

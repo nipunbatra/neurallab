@@ -127,3 +127,28 @@ test('the test set stays sealed until it is opened', async ({ page, isMobile }) 
   await row.getByRole('button', { name: 'Open test set' }).click();
   await expect(row).toContainText('%');
 });
+
+test('impossible settings show the reason and recover', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'same code path as on desktop');
+  await page.goto('#/playground');
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  await expect(stat(page, 'Training loss')).not.toHaveText('–');
+  for (const name of ['Validation share', 'Test share']) await page.getByRole('slider', { name }).press('End');
+  await expect(page.locator('.note.bad')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Train', exact: true })).toBeDisabled();
+  await page.getByRole('slider', { name: 'Test share' }).press('Home');
+  await expect(page.locator('.note.bad')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Train', exact: true })).toBeEnabled();
+});
+
+test('a damaged link loads the default experiment and says so', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'same code path as on desktop');
+  // {"data":{"kind":"bad"}}, correctly packed.
+  const z = await page.evaluate(async () => {
+    const b = new Uint8Array(await new Response(new Blob(['{"data":{"kind":"bad"}}']).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  });
+  await page.goto(`#/playground?c=${z}`);
+  await expect(page.getByText(/That link is damaged/)).toBeVisible();
+  await expect(stat(page, 'Training loss')).not.toHaveText('–');
+});
