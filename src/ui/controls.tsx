@@ -251,7 +251,13 @@ export function Modal(p: { open: boolean; title: string; onClose(): void; childr
 }
 
 /** Standard page for every lab except the playground: heading, optional controls column, panels. */
-export function Lab(p: { title: string; lead: ReactNode; controls?: ReactNode; toolbar?: ReactNode; children: ReactNode }) {
+/**
+ * `fold` decides whether the settings fold away on narrow screens. Left out, they fold
+ * unless they contain the button that starts the work.
+ */
+export function Lab(p: { title: string; lead: ReactNode; controls?: ReactNode; toolbar?: ReactNode; fold?: boolean; children: ReactNode }) {
+  // Only used on narrow screens, where the settings fold away above the results.
+  const [open, setOpen] = useState(false);
   return (
     <div className="page">
       <header className="page-head">
@@ -259,7 +265,7 @@ export function Lab(p: { title: string; lead: ReactNode; controls?: ReactNode; t
         {p.toolbar && <div className="row">{p.toolbar}</div>}
       </header>
       {p.controls ? (
-        <div className="lab-grid"><aside className="side panel" aria-label="Controls">{p.controls}</aside><div className="panels">{p.children}</div></div>
+        <div className="lab-grid" data-fold={p.fold}><button type="button" className="side-toggle panel" aria-expanded={open} onClick={() => setOpen(!open)}>Settings<svg viewBox="0 0 12 8" width="12" height="8" aria-hidden><path d={open ? 'M1 7l5-5 5 5' : 'M1 1l5 5 5-5'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button><aside className="side panel" aria-label="Controls" data-open={open}>{p.controls}</aside><div className="panels">{p.children}</div></div>
       ) : <div className="panels">{p.children}</div>}
     </div>
   );
@@ -315,7 +321,9 @@ export function RunBar(p: {
   running: boolean; onToggle(): void; onStep?(): void; onReset(): void; busy?: string | null; stepLabel?: string; disabled?: boolean;
   stats?: { label: string; value: ReactNode; sub?: ReactNode }[]; children?: ReactNode; engine?: string; verb?: string;
 }) {
+  const more = (p.engine || p.children) && <>{p.engine && <span className="engine-chip" title="The engine that is computing right now">{p.engine}</span>}{p.children && <span className="row tight">{p.children}</span>}</>;
   return (
+    <>
     <div className="transport" role="toolbar" aria-label="Training controls" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
       <Button variant="primary" icon={p.running ? 'pause' : 'play'} disabled={p.disabled || !!p.busy} onClick={p.onToggle} style={{ minWidth: '6.4rem' }}>{p.running ? 'Pause' : p.verb ?? 'Train'}</Button>
       <span className="row tight">
@@ -325,9 +333,10 @@ export function RunBar(p: {
       {p.stats && <Stats items={p.stats} />}
       {p.busy && <span className="muted small" role="status">{p.busy}…</span>}
       <span className="grow" />
-      {p.engine && <span className="engine-chip hide-sm" title="The engine that is computing right now">{p.engine}</span>}
-      {p.children && <span className="row tight">{p.children}</span>}
+      {more && <span className="row hide-sm">{more}</span>}
     </div>
+    {more && <div className="row show-sm">{more}</div>}
+    </>
   );
 }
 

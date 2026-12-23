@@ -42,7 +42,7 @@ function Page({ lesson: l }: { lesson: Lesson }) {
   const start = () => { x.start(); requestAnimationFrame(() => box.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })); };
   const open = () => { if (l.open.config) usePlayground.getState().configure(structuredClone(l.open.config)); go(l.open.path, l.open.config ? `lesson=${l.id}` : l.open.query); };
   return (
-    <Lab title={l.title} lead={l.about} toolbar={<Button size="sm" onClick={() => go('lessons')}>All lessons</Button>}
+    <Lab fold title={l.title} lead={l.about} toolbar={<Button size="sm" onClick={() => go('lessons')}>All lessons</Button>}
       controls={<Group title="The experiment">
         {x.controls}
         <p className="small muted">{x.work[0].toUpperCase() + x.work.slice(1)}, computed on this device.</p>

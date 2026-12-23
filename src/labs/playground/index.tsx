@@ -58,6 +58,12 @@ export default function Playground() {
     if (url.length > 8000) return toast('This dataset is too large for a link. Use Export, then JSON configuration.');
     await navigator.clipboard.writeText(url).then(() => toast('Link copied. It rebuilds this exact experiment.'), () => { history.replaceState(null, '', url); toast('The address bar now holds the link to this experiment.'); });
   };
+  const tools = <>
+    <Level from="advanced"><Button size="sm" onClick={() => setDialog('checkpoints')}>Checkpoints{s.checkpoints.length ? ` (${s.checkpoints.length})` : ''}</Button></Level>
+    <Button size="sm" icon="save" onClick={async () => { const r = await s.saveRun(); toast(`Saved "${r.name}" to Experiments.`); }}>Save run</Button>
+    <Button size="sm" icon="link" onClick={share}>Copy link</Button>
+    <Button size="sm" icon="code" onClick={() => setDialog('export')}>Export</Button>
+  </>;
   return (
     <div className="page">
       <h1 className="sr">Playground</h1>
@@ -77,13 +83,9 @@ export default function Playground() {
           ...(mode === 'research' ? [{ label: 'Steps', value: int(snap?.step ?? 0) }, { label: 'Compute time', value: duration(snap?.trainMs ?? 0) }] : []),
         ]} />
         <span className="grow" />
-        <span className="row tight">
-          <Level from="advanced"><Button size="sm" onClick={() => setDialog('checkpoints')}>Checkpoints{s.checkpoints.length ? ` (${s.checkpoints.length})` : ''}</Button></Level>
-          <Button size="sm" icon="save" onClick={async () => { const r = await s.saveRun(); toast(`Saved "${r.name}" to Experiments.`); }}>Save run</Button>
-          <Button size="sm" icon="link" onClick={share}>Copy link</Button>
-          <Button size="sm" icon="code" onClick={() => setDialog('export')}>Export</Button>
-        </span>
+        <span className="row tight hide-sm">{tools}</span>
       </div>
+      <div className="row tight show-sm" style={{ marginBottom: '0.7rem' }}>{tools}</div>
       <RunMessage />
       <div className="bench">
         <Setup />
