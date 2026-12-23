@@ -1,0 +1,7 @@
+.sq-graph { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.sq-node { cursor: pointer; }
+.sq-node:focus { outline: none; }
+.sq-node:focus-visible .halo { stroke: var(--focus); stroke-width: 3; opacity: 1; }
+.sq-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.6rem; }
+.sq-grid > * { min-width: 0; }
+@media (max-width: 760px) { .sq-grid { grid-template-columns: minmax(0, 1fr); } }
