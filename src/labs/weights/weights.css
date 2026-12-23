@@ -1,0 +1,2 @@
+/* A run bar beside the heading must wrap below it before it squeezes the text into a sliver. */
+.page-head > .grow:has(.weights-lead) { flex-basis: min(20rem, 100%); }
