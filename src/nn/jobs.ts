@@ -1,5 +1,5 @@
 /** Self-contained experiments that run to completion in a pool worker. No DOM access. */
-import { Session, type HistoryPoint, type LabConfig } from './session';
+import { Session, type Domain, type HistoryPoint, type LabConfig } from './session';
 import type { TrainerState } from './trainer';
 import { JOBS, type JobMap } from './jobs-extra';
 
@@ -8,6 +8,8 @@ export interface SessionJob {
   config: LabConfig;
   /** Resolution of the returned output field; 0 skips it. */
   field?: number;
+  /** Where to draw that field; the span of the data if absent. */
+  domain?: Domain;
   /** Evaluate the test split once, after training has finished. */
   test?: boolean;
   /** Return the final weights and optimizer state. */
@@ -61,7 +63,7 @@ export function runSession(j: SessionJob, tick?: (done: number) => void): Sessio
   return {
     history: thin(s.history, j.points ?? 160),
     final: { train: a.loss, val: b.loss, trainMetric: a.metric, valMetric: b.metric, ...(t ? { test: t.loss, testMetric: t.metric } : {}) },
-    ...(j.field ? { field: s.outputField(s.info.task === 'regression' ? 160 : j.field), fieldSize: s.info.task === 'regression' ? 160 : j.field } : {}),
+    ...(j.field ? { field: s.outputField(s.info.task === 'regression' ? 160 : j.field, j.domain), fieldSize: s.info.task === 'regression' ? 160 : j.field } : {}),
     params: s.trainer.model.info.totalParams, epochs: s.trainer.epoch, steps: s.trainer.step, ms: s.trainMs, message: s.message,
     diverged: !!s.message?.startsWith('Training diverged'),
     ...(j.state ? { state: s.trainer.getState() } : {}),

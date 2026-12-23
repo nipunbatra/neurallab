@@ -10,7 +10,7 @@ import { NAME, valImage, type Source } from './Digit';
 import { Pixels } from './Pixels';
 
 type Call = <T>(name: string, args?: unknown[], refresh?: boolean) => Promise<T>;
-interface Shifted { cnn: number; dense: number; n: number }
+interface Shifted { cnn: number; dense: number; n: number; step: number }
 const R = 4;
 const D = 2 * R + 1;
 const moved = (dx: number, dy: number) => {
@@ -22,7 +22,7 @@ export function ShiftTest({ info, snap, call, averaged }: { info: CnnStatic; sna
   const c = useColors();
   const [d, setD] = useState<[number, number]>([2, 0]);
   const [now, setNow] = useState<Shifted | null>(null);
-  const [map, setMap] = useState<{ cnn: number[]; dense: number[]; step: number; done: number } | null>(null);
+  const [map, setMap] = useState<{ cnn: number[]; dense: number[]; from: number; step: number; done: number } | null>(null);
   const run = useRef(0);
   const latest = useRef('');
   useEffect(() => { run.current++; setMap(null); setNow(null); }, [info]);
@@ -45,13 +45,15 @@ export function ShiftTest({ info, snap, call, averaged }: { info: CnnStatic; sna
     const out = { cnn: Array<number>(D * D).fill(NaN), dense: Array<number>(D * D).fill(NaN) };
     // From the middle outwards, so the most telling cells fill first.
     const cells = Array.from({ length: D * D }, (_, i) => i).sort((a, b) => Math.hypot((a % D) - R, Math.floor(a / D) - R) - Math.hypot((b % D) - R, Math.floor(b / D) - R));
+    let from = 0;
     for (let q = 0; q < cells.length; q++) {
       const i = cells[q];
       const v = await call<Shifted>('shift', [(i % D) - R, Math.floor(i / D) - R]).catch(() => null);
       if (!v || run.current !== id) return;
+      if (!q) from = v.step;
       out.cnn[i] = v.cnn;
       out.dense[i] = v.dense;
-      setMap({ cnn: out.cnn.slice(), dense: out.dense.slice(), step: snap.step, done: (q + 1) / cells.length });
+      setMap({ cnn: out.cnn.slice(), dense: out.dense.slice(), from, step: v.step, done: (q + 1) / cells.length });
     }
   };
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -84,7 +86,8 @@ export function ShiftTest({ info, snap, call, averaged }: { info: CnnStatic; sna
       {map && <div style={{ margin: '0.4rem 0' }}><ScaleKey kind="sequential" label="Accuracy" lo="0%" hi="100%" /></div>}
       {map && map.done < 1 ? <Progress value={map.done} label={`${Math.round(map.done * D * D)} of ${D * D} shifts`} onStop={() => { run.current++; setMap(null); }} />
         : <Button size="sm" onClick={() => void sweep()}>{map ? 'Measure all shifts again' : `Measure all ${D * D} shifts up to ${R} pixels`}</Button>}
-      {map && map.step !== snap.step && map.done === 1 && <p className="small muted" style={{ marginTop: 6 }}>The maps were measured at step {int(map.step)}. Training has moved on since.</p>}
+      {map && map.from !== map.step && map.done === 1 && <p className="small muted" style={{ marginTop: 6 }}>Training was running, so the cells come from different weights, between steps {int(map.from)} and {int(map.step)}. Pause and measure again for one consistent map.</p>}
+      {map && map.from === map.step && map.step !== snap.step && map.done === 1 && <p className="small muted" style={{ marginTop: 6 }}>The maps were measured at step {int(map.step)}. Training has moved on since.</p>}
       <p className="small muted" style={{ marginTop: '0.7rem' }}>
         A convolution finds the same shape wherever it is, so its feature maps move along with the digit. {averaged
           ? 'This network averages each map before its output layer, so the position itself carries no weight. Strides, pooling and the image border still make a shifted digit look slightly different.'

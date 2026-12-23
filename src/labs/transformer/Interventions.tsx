@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { kl } from '../../seq/sampling';
 import { showToken } from '../../seq/tokenizer';
 import type { TransformerConfig, TransformerSnap } from '../../seq/transformer-lab';
@@ -9,9 +9,9 @@ import { Heatmap } from '../../ui/plots';
 import { useColors } from '../../ui/theme';
 import type { ProbeState } from './index';
 
-export function Interventions({ snap, cfg, probe, setProbe, pos: chosen, call, running, clear }: {
+export function Interventions({ snap, cfg, probe, setProbe, pos: chosen, call, running, clear, built }: {
   snap: TransformerSnap; cfg: TransformerConfig; probe: ProbeState; setProbe(p: Partial<ProbeState>): void; pos: number | null;
-  call<T>(name: string, args?: unknown[]): Promise<T>; running: boolean; clear(): void;
+  call<T>(name: string, args?: unknown[]): Promise<T>; running: boolean; clear(): void; built: number;
 }) {
   const t = snap.trace;
   const c = useColors();
@@ -20,8 +20,10 @@ export function Interventions({ snap, cfg, probe, setProbe, pos: chosen, call, r
   const [each, setEach] = useState<{ step: number; base: number; loss: number[] } | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const heads = probe.heads.join(' ');
-  const shape = `${cfg.layers}x${cfg.heads}`;
-  useEffect(() => { setEach(null); }, [shape, cfg.task, cfg.text, cfg.seed]);
+  // Measurements of a model that no longer exists.
+  const now = useRef(built);
+  now.current = built;
+  useEffect(() => { setEach(null); setHeldOut(null); }, [built]);
   useEffect(() => {
     if (!probe.heads.length) { setHeldOut(null); return; }
     let live = true;
@@ -94,7 +96,7 @@ export function Interventions({ snap, cfg, probe, setProbe, pos: chosen, call, r
           </div>
         )}
         <div>
-          <div className="row between"><h3>Which heads matter</h3><Button size="sm" disabled={measuring} onClick={() => { setMeasuring(true); const step = snap.step; call<{ base: number; loss: number[] }>('headImportance').then((r) => setEach({ ...r, step })).finally(() => setMeasuring(false)); }}>{measuring ? 'Measuring' : 'Silence each head in turn'}</Button></div>
+          <div className="row between"><h3>Which heads matter</h3><Button size="sm" disabled={measuring} onClick={() => { setMeasuring(true); call<{ step: number; base: number; loss: number[] }>('headImportance').then((r) => { if (now.current === built) setEach(r); }).finally(() => setMeasuring(false)); }}>{measuring ? 'Measuring' : 'Silence each head in turn'}</Button></div>
           {each ? <>
             <div style={{ marginTop: 8 }}><Heatmap data={each.loss} rows={cfg.layers} cols={cfg.heads} label="Rise in held-out loss when each head is silenced" rowLabels colLabels showValues rowName={(r) => `Block ${r + 1}`} colName={(h) => `${h + 1}`} maxCell={58} format={(v) => fmt(v, 2)} /></div>
             <p className="small muted" style={{ marginTop: 4 }}>Rise in held-out loss from {fmt(each.base)} at step {each.step}, one head at a time. Heads can stand in for each other, so small numbers do not add up.</p>

@@ -39,12 +39,12 @@ function Fine({ e }: { e: Entry }) {
     if (!snap) return [];
     const d = prep.ds.d;
     return Array.from({ length: snap.points.y.length }, (_, i) => i).filter((i) => snap.points.split[i] <= VAL).map((i) => ({ x: snap.points.X[i * d], y: reg ? snap.points.y[i] : d > 1 ? snap.points.X[i * d + 1] : 0, k: reg ? 0 : snap.points.y[i], hollow: snap.points.split[i] === VAL }));
-  }, [snap?.points.X.length, shift, amount, snap === null]);
+  }, [snap?.points]);
   const D = info.domain;
   const plot = (field: Float32Array, label: string) => {
     if (!reg) return <FieldPlot domain={D} field={field} G={snap!.fieldSize} K={info.classes} points={pts} aspect={0.8} label={label} />;
     const n = snap!.fieldSize;
-    return <CurvePlot domain={D} height={220} legend={false} label={label} points={pts.map((p) => ({ x: p.x, y: p.y, hollow: p.hollow, color: c.cat[0] }))} curves={[{ name: label, x: Float64Array.from({ length: n }, (_, i) => D.x0 + ((i + 0.5) / n) * (D.x1 - D.x0)), y: Float64Array.from(field.subarray(0, n)), color: c.ink, width: 2.4 }]} />;
+    return <CurvePlot domain={D} height={220} legend={false} label={label} points={pts.map((p) => ({ x: p.x, y: p.y, hollow: p.hollow, color: c.cat[0] }))} curves={[{ name: label, x: Float64Array.from({ length: n }, (_, i) => D.x0 + (i / (n - 1)) * (D.x1 - D.x0)), y: Float64Array.from(field.subarray(0, n)), color: c.ink, width: 2.4 }]} />;
   };
   const name = (m: string) => METHODS.find((q) => q.value === m)!.label;
   const keys = snap?.methods[0]?.updateRank.map((u) => u.key) ?? [];

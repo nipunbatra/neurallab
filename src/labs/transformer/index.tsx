@@ -45,9 +45,8 @@ export default function TransformerPage() {
   const [pos, setPos] = useState<number | null>(null);
   const [tab, setTab] = useState<'loss' | 'accuracy'>('loss');
   const patch = (p: Partial<TransformerConfig>) => setCfg((q) => ({ ...q, ...p }));
-  const structural = JSON.stringify([cfg.task, cfg.text, cfg.context, cfg.length, cfg.modulus, cfg.layers, cfg.heads, cfg.seed]);
   // A rebuilt model starts from its own prompt, without interventions.
-  useEffect(() => { setProbeState(CLEAN); setPos(null); }, [structural]);
+  useEffect(() => { setProbeState(CLEAN); setPos(null); }, [loop.built]);
 
   const setProbe = (p: Partial<ProbeState>) => {
     const next = { ...probe, ...p };
@@ -69,9 +68,11 @@ export default function TransformerPage() {
     let b = 0;
     history.val.forEach((v, i) => { if (v < history.val[b]) b = i; });
     // Judge a rise by the middle of the last eight measurements, so one spike does not count as overfitting.
-    const recent = history.val.slice(-8).sort((p, q) => p - q)[4];
-    const risen = cfg.task === 'text' && history.val.length - b > 8 && recent > history.val[b] * 1.03;
-    return ` Lowest held-out loss so far: ${fmt(history.val[b])} at step ${int(history.step[b])}.${risen ? ' It has risen since while the training loss kept falling, which is overfitting.' : ''}`;
+    const recent = (v: number[]) => v.filter(Number.isFinite).slice(-8).sort((p, q) => p - q)[4];
+    const risen = cfg.task === 'text' && history.val.length - b > 8 && recent(history.val) > history.val[b] * 1.03;
+    // Overfitting needs both: worse on held-out text while still improving on the training text.
+    const memorizing = recent(history.train) < recent(history.train.slice(0, b + 4)) * 0.99;
+    return ` Lowest held-out loss so far: ${fmt(history.val[b])} at step ${int(history.step[b])}.${!risen ? '' : memorizing ? ' It has risen since while the training loss kept falling, which is overfitting.' : ' It has risen since, and the training loss did not keep falling, so this is unstable training and not overfitting. Try a lower learning rate.'}`;
   }, [history, cfg.task]);
   // When the two baselines nearly coincide, one line and one label carry both.
   const together = !!snap && Math.abs(snap.uniform - snap.bigram) < 0.12 * snap.uniform;
@@ -104,7 +105,7 @@ export default function TransformerPage() {
             refs={tab === 'loss' ? baselines : undefined}
           />
           <p className="small muted" style={{ marginTop: 6 }}>
-            {together ? 'Here, knowing the current token barely helps: a table of token pairs does about as well as guessing. ' : 'The upper line knows nothing. The lower one only knows which token tends to follow the current token. '}Beating the table means the model uses more than the last token.{best}
+            {together ? 'Here, knowing the current token barely helps: a table of token pairs does about as well as guessing. ' : snap.bigram < snap.uniform ? 'The upper line knows nothing. The lower one only knows which token tends to follow the current token. ' : 'The table of token pairs does worse than guessing here, because it saw too few pairs to count well. '}Beating the table means the model uses more than the last token.{best}
           </p>
         </Panel>
         <Panel w={5} title={answer ? 'Held-out problems' : 'What it writes as it learns'} note={answer ? 'The model has never seen these. It writes one token at a time and always takes its most likely choice.' : 'Same prompt, same random numbers, temperature 0.7. Only the weights change.'}>
@@ -120,8 +121,8 @@ export default function TransformerPage() {
           )}
         </Panel>
         <Inspector snap={snap} cfg={cfg} probe={probe} setProbe={setProbe} pos={pos} setPos={setPos} />
-        <Interventions snap={snap} cfg={cfg} probe={probe} setProbe={setProbe} pos={pos} call={loop.call} running={loop.running} clear={() => setProbe(CLEAN)} />
-        <Generate snap={snap} cfg={cfg} heads={probe.heads} call={loop.call} />
+        <Interventions snap={snap} cfg={cfg} probe={probe} setProbe={setProbe} pos={pos} call={loop.call} running={loop.running} clear={() => setProbe(CLEAN)} built={loop.built} />
+        <Generate snap={snap} cfg={cfg} heads={probe.heads} call={loop.call} built={loop.built} />
       </>}
     </Lab>
   );

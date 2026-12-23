@@ -159,7 +159,7 @@ describe('training task', () => {
     await run(t);
     const s0 = await t.snapshot(false);
     const still = (await t.call('shift', [0, 0])) as { cnn: number; dense: number; n: number };
-    expect(still).toEqual({ n: 1000, cnn: s0.now.cnn.accuracy, dense: s0.now.dense.accuracy });
+    expect(still).toEqual({ n: 1000, step: s0.step, cnn: s0.now.cnn.accuracy, dense: s0.now.dense.accuracy });
     expect(((await t.call('shift', [5, 0])) as { cnn: number }).cnn).toBeLessThan(still.cnn);
     await t.call('weights', ['conv1/W', Array.from({ length: 72 }, (_, i) => [i, 0])]);
     const s1 = (await t.snapshot(false)) as CnnSnap;
@@ -177,6 +177,26 @@ describe('training task', () => {
     expect(test.n).toBe(1000);
     t.dispose();
     expect(tf.memory().numTensors).toBe(before);
+  }, 60_000);
+
+  it('remembers the accuracy just before the first edit, also in the middle of an epoch', async () => {
+    const t = await new CnnTask({ ...defaultCnnConfig, size: 14, train: 600, epochs: 3 }, digits, engine, []).init();
+    const start = (await t.snapshot(false)).now;
+    await t.step();
+    const W = (await t.snapshot(false)).params['conv1/W'].data;
+    const flip = (k: number) => t.call('weights', ['conv1/W', Array.from(W, (v, i) => [i, k * v])]);
+    await flip(-1); await flip(1);
+    const s = (await t.snapshot(false)) as CnnSnap;
+    expect(s.progress).toBeGreaterThan(0);
+    expect(s.before).not.toEqual(start.cnn);
+    expect(s.now.cnn).toEqual(s.before);
+    // Coming to rest scores the current weights.
+    await t.call('batch', []);
+    const a = (await t.snapshot(false)).now;
+    await t.rest();
+    expect((await t.snapshot(false)).now).toEqual(a);
+    expect(a.dense).not.toEqual(start.dense);
+    t.dispose();
   }, 60_000);
 
   it('keeps the validation images fixed when the training size changes', async () => {

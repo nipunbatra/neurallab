@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RNG } from '../../engine/rng';
-import { TARGETS, TARGET_DOMAIN as D, densityGrid, makeTarget, type Target, type TargetKind } from '../../prob/targets';
+import { MODE_SD, TARGETS, TARGET_DOMAIN as D, densityGrid, makeTarget, type Target, type TargetKind } from '../../prob/targets';
 import { Vi, covOf, elbo, forwardKl, type Family, type Gauss2 } from '../../prob/vi';
 import { Legend, LineChart } from '../../ui/charts';
 import { Button, Check, Lab, Note, Panel, Select, Slider } from '../../ui/controls';
@@ -116,8 +116,8 @@ export function Variational() {
         <div style={{ marginTop: 10 }}>
           {!settled ? <p className="small muted">Run the fit for several hundred steps before reading this table.</p>
             : kind === 'gaussian' ? <Note>{`Mean field keeps ${fmt(100 * ratio, 2)}% of the true variance of z₁. At the exact optimum it is 1 − ρ² = ${fmt(100 * (1 - shape.gaussian ** 2), 2)}%, and noisy gradients leave the fit close to that.`}</Note>
-              : kind === 'bimodal' ? <Note>{one(mf) ? 'The mean-field fit sits on one mode and ignores the other, because the reverse KL punishes mass where the target has none.' : 'The modes are close enough here for the mean-field fit to straddle both.'} The forward KL punishes missing mass, so it covers both modes and the space between them.</Note>
-                : <Note>No Gaussian can bend. The reverse KL fit stays inside the thick part of the curve, and the forward KL fit spreads over all of it.</Note>}
+              : kind === 'bimodal' ? <Note>{shape.bimodal * Math.SQRT2 <= MODE_SD ? 'At this distance the two bumps merge into one mode, so every fit covers all of it. Move the modes apart to see the two directions of KL disagree.' : <>{one(mf) ? 'The mean-field fit sits on one mode and ignores the other, because the reverse KL punishes mass where the target has none.' : 'The modes are close enough here for the mean-field fit to straddle both.'} The forward KL punishes missing mass, so it covers both modes and the space between them.</>}</Note>
+                : <Note>{shape.banana < 0.1 ? 'With almost no curvature the target is itself nearly Gaussian, so both kinds of fit can match it. Raise the curvature to see them differ.' : 'No Gaussian can bend. The reverse KL fit stays inside the thick part of the curve, and the forward KL fit spreads over all of it.'}</Note>}
           {settled && full.history[step] < mf.history[step] - 0.05 && <div style={{ marginTop: 8 }}><Note kind="warn">The full-covariance fit is worse here even though it could copy the mean-field one. It climbed to a local optimum. Click elsewhere on the map to start again.</Note></div>}
         </div>
       </Panel>

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { defaultForecast, type ForecastConfig, type ForecastSnap } from '../../seq/forecast-lab';
+import { defaultForecast, maxHorizon, type ForecastConfig, type ForecastSnap } from '../../seq/forecast-lab';
 import type { CellKind } from '../../seq/forecaster';
 import { SERIES, type SeriesKind } from '../../seq/series';
 import { useLoop } from '../../lib/loop';
 import { LineChart } from '../../ui/charts';
-import { Check, Group, Lab, Level, Note, Panel, RunBar, Segmented, Select, Slider, Stats, Tabs, toast } from '../../ui/controls';
+import { Button, Check, Group, Lab, Level, Modal, Note, Panel, RunBar, Segmented, Select, Slider, Tabs, toast } from '../../ui/controls';
 import { fmt, int } from '../../ui/format';
 import { Heatmap, ScaleKey } from '../../ui/plots';
 import { useColors } from '../../ui/theme';
@@ -59,7 +59,7 @@ export function Forecasting({ setPart }: { setPart(p: Part): void }) {
   const ahead = (h: number) => { setHorizon(h); void loop.call('horizon', [h], true).catch((e: Error) => toast(e.message)); };
   // A rebuilt task starts at its default distance, so hand it the chosen one again.
   const fixed = loop.snap?.fixed;
-  useEffect(() => { if (fixed && loop.snap && loop.snap.horizon !== horizon && fixed.split.n - fixed.split.val - 1 >= horizon) ahead(horizon); }, [fixed]);
+  useEffect(() => { if (fixed && loop.snap && loop.snap.horizon !== horizon && maxHorizon(fixed.split) >= horizon) ahead(horizon); }, [fixed]);
   const [runs, setRuns] = useState<Run[]>([]);
   // Runs are comparable only when they saw the same series, so the list starts again with a new one.
   const seriesKey = JSON.stringify([cfg.series, cfg.length, cfg.noise, horizon, cfg.seed]);
@@ -70,7 +70,7 @@ export function Forecasting({ setPart }: { setPart(p: Part): void }) {
     const id = JSON.stringify([cfg.cell, cfg.units, cfg.window, cfg.delta, cfg.gain, cfg.lr, cfg.batch, cfg.steps, cfg.clip]);
     if (noted.current === `${seriesKey}${id}${snap.step}`) return;
     noted.current = `${seriesKey}${id}${snap.step}`;
-    const run = { id, name: `${nameOf(cfg.cell)}, ${cfg.units} units, window ${cfg.window}${cfg.delta ? ', predicts change' : ''}`, params: snap.fixed.params, steps: snap.step, one: snap.test.model, many: rms(snap.errors.model) };
+    const run = { id, name: `${nameOf(cfg.cell)}, ${cfg.units} units, window ${cfg.window}${cfg.delta ? ', predicts change' : ''}`, params: snap.fixed.params, steps: snap.step, one: snap.one.model, many: rms(snap.errors.model) };
     setRuns((q) => [...q.filter((r) => r.id !== id), run]);
   }, [loop.done, snap, horizon]);
   const move = (origin: number) => void loop.call('origin', [origin], true).catch((e: Error) => toast(e.message));
@@ -78,8 +78,8 @@ export function Forecasting({ setPart }: { setPart(p: Part): void }) {
   const f = snap?.fixed;
   const u = f?.unit ? ` ${f.unit}` : '';
   const whole = useMemo(() => f && [
-    { name: 'Training', ...thin(f.values, 0, f.split.train, 420), color: c.ink }, { name: 'Validation', ...thin(f.values, f.split.train - 1, f.split.val, 90), color: c.cat[2] }, { name: 'Test', ...thin(f.values, f.split.val - 1, f.split.n, 90), color: c.cat[4] },
-  ], [f, c]);
+    { name: 'Training', ...thin(f.values, 0, f.split.train, 420), color: c.ink }, { name: 'Validation', ...thin(f.values, f.split.train - 1, f.split.val, 90), color: c.cat[2] }, { name: snap?.test ? 'Test' : 'Test, sealed', ...thin(f.values, f.split.val - 1, f.split.n, 90), color: c.cat[4] },
+  ], [f, c, !snap?.test]);
   const about = SERIES.find((s) => s.value === cfg.series)!.about;
   const recurrent = cfg.cell === 'rnn' || cfg.cell === 'gru' || cfg.cell === 'lstm';
   return (
@@ -124,7 +124,7 @@ export function Forecasting({ setPart }: { setPart(p: Part): void }) {
           <LineChart series={whole} xLabel={f.stepName === 'hour' ? 'Hour of the year' : 'Step'} yLabel={f.unit || 'Value'} height={170} onPick={move} table={false} refs={[{ axis: 'x', at: snap.view.origin, label: 'forecast starts' }]} />
         </Panel>
         <ForecastPanel snap={snap} cfg={cfg} move={move} horizon={ahead} unit={u} />
-        <Panel w={5} title="Error by distance" note={`Averaged over ${snap.errors.origins} starting points in the test part. Lower is better.`}>
+        <Panel w={5} title="Error by distance" note={`Averaged over ${snap.errors.origins} starting points in the validation part. Lower is better.`}>
           <LineChart
             series={[
               { name: nameOf(cfg.cell), x: steps(snap.errors.model.length), y: snap.errors.model, color: c.cat[0] }, { name: 'Repeat last value', x: steps(snap.errors.last.length), y: snap.errors.last, color: c.cat[1], dash: true },
@@ -140,15 +140,14 @@ export function Forecasting({ setPart }: { setPart(p: Part): void }) {
             refs={[{ axis: 'y', at: f.lastMse, label: `repeat last value ${fmt(f.lastMse, 2)}` }, { axis: 'y', at: f.seasonMse, label: `repeat last season ${fmt(f.seasonMse, 2)}` }]}
           />
         </Panel>
-        <Panel w={6} title="One step ahead on the test part" note="These steps were used neither for training nor for choosing anything.">
-          <Stats items={[{ label: nameOf(cfg.cell), value: `${fmt(snap.test.model)}${u}` }, { label: 'Repeat last value', value: `${fmt(snap.test.last)}${u}` }, { label: 'Repeat last season', value: `${fmt(snap.test.season)}${u}` }]} />
-          <h3 style={{ margin: '18px 0 4px' }}>Finished runs on this series</h3>
+        <Panel w={6} title="Finished runs on this series" note="Ordered by error on the validation part, which is there for choosing. The test part stays sealed until you have chosen.">
           {runs.length ? (
             <div className="scroll-x"><table className="data">
               <thead><tr><th>Network</th><th className="n">Parameters</th><th className="n">1 step ahead</th><th className="n">Over {snap.horizon} steps</th></tr></thead>
               <tbody>{[...runs].sort((a, b) => a.many - b.many).map((r) => <tr key={r.id}><td>{r.name}<br /><span className="small muted">{int(r.steps)} steps</span></td><td className="n">{int(r.params)}</td><td className="n">{fmt(r.one)}</td><td className="n">{fmt(r.many)}</td></tr>)}</tbody>
             </table></div>
-          ) : <p className="small muted">Train to the end, then change the network and train again. Every finished run is listed here with its test error.</p>}
+          ) : <p className="small muted">Train to the end, then change the network and train again. Every finished run is listed here with its validation error.</p>}
+          <TestPart snap={snap} name={nameOf(cfg.cell)} unit={u} open={() => void loop.call('test', [], true).catch((e: Error) => toast(e.message))} />
         </Panel>
         <Memory snap={snap} cfg={cfg} />
         <Reach snap={snap} cfg={cfg} />
@@ -173,6 +172,34 @@ function verdict(s: Snap, name: string): string {
   return `Over the whole horizon ${who} is still better, by ${fmt((m / best - 1) * 100, 2)}%. A trained model is only worth having if it beats this.`;
 }
 
+function TestPart({ snap, name, unit, open }: { snap: Snap; name: string; unit: string; open(): void }) {
+  const [ask, setAsk] = useState(false);
+  const t = snap.test;
+  const value = (one: number, many: number[]) => <><td className="n">{fmt(one)}{unit}</td><td className="n">{fmt(rms(many))}{unit}</td></>;
+  return (
+    <>
+      <h3 style={{ margin: '18px 0 6px' }}>Test part</h3>
+      {!t ? <div className="row tight"><Button onClick={() => setAsk(true)} disabled={snap.step === 0}>Open the test part</Button>{snap.step === 0 && <span className="small muted">Train first.</span>}</div> : <>
+        <div className="scroll-x"><table className="data">
+          <thead><tr><th>At step {int(t.step)}</th><th className="n">1 step ahead</th><th className="n">Over {snap.horizon} steps</th></tr></thead>
+          <tbody>
+            <tr><td>{name}</td>{value(t.one.model, t.errors.model)}</tr>
+            <tr><td>Repeat last value</td>{value(t.one.last, t.errors.last)}</tr>
+            <tr><td>Repeat last season</td>{value(t.one.season, t.errors.season)}</tr>
+          </tbody>
+        </table></div>
+        <p className="small muted" style={{ marginTop: 6 }}>If you change the network because of these numbers, they stop being an honest test. You can now also start forecasts in the test part.</p>
+      </>}
+      <Modal open={ask} title="Open the test part?" onClose={() => setAsk(false)}>
+        <div className="stack">
+          <p>The last steps of the series give an honest score only if they play no part in your choices. Open them when you have finished choosing the network and its settings. They stay open for this run.</p>
+          <div className="row"><Button variant="primary" onClick={() => { setAsk(false); open(); }}>Open it</Button><Button onClick={() => setAsk(false)}>Not yet</Button></div>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
 function ForecastPanel({ snap, cfg, move, horizon, unit }: { snap: Snap; cfg: ForecastConfig; move(o: number): void; horizon(h: number): void; unit: string }) {
   const c = useColors();
   const { view: v, fixed: f } = snap;
@@ -195,8 +222,8 @@ function ForecastPanel({ snap, cfg, move, horizon, unit }: { snap: Snap; cfg: Fo
         xLabel={f.stepName === 'hour' ? 'Hour of the year' : 'Step'} yLabel={f.unit || 'Value'} height={250}
       />
       <div className="sq-grid" style={{ marginTop: 10 }}>
-        <Slider label="Forecast starts at" value={v.origin} min={past} max={f.split.n - 2} int onChange={move} />
-        <Slider label="Steps ahead" value={snap.horizon} min={4} max={Math.min(120, f.split.n - f.split.val - 2)} int onChange={horizon} />
+        <Slider label="Forecast starts at" value={v.origin} min={past} max={(snap.test ? f.split.n : f.split.val) - 2} int onChange={move} />
+        <Slider label="Steps ahead" value={snap.horizon} min={4} max={Math.min(120, maxHorizon(f.split))} int onChange={horizon} />
       </div>
       <p className="small muted" style={{ marginTop: 6 }}>Error of this forecast: {fmt(err)}{unit}. {inTest ? 'It starts in the test part, which the model has never seen.' : v.origin >= f.split.train ? 'It starts in the validation part.' : 'It starts inside the training part, so the model may have seen this stretch.'}</p>
     </Panel>

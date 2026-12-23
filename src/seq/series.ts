@@ -13,7 +13,7 @@ export interface Series {
 
 export const SERIES: { value: SeriesKind; label: string; about: string }[] = [
   { value: 'sines', label: 'Two sine waves', about: 'Periods of 24 and 65 steps plus noise. No single season repeats exactly.' },
-  { value: 'trend', label: 'Trend and season', about: 'A steady climb plus a 24-step season. The test values lie above everything seen in training.' },
+  { value: 'trend', label: 'Trend and season', about: 'A steady climb plus a 24-step season. The test part lies higher than the training part, so the network must predict values it rarely or never saw.' },
   { value: 'ar2', label: 'Damped random oscillation', about: 'Each value depends on the two before it plus fresh noise, an AR(2) process. Even a perfect model cannot see far ahead.' },
   { value: 'chirp', label: 'Rising frequency', about: 'A wave that oscillates faster and faster, so the test part moves differently from the training part.' },
   { value: 'echo', label: 'Echo after 20 steps', about: 'Random noise that returns 20 steps later. Only a model that remembers 20 steps can predict it.' },

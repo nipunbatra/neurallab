@@ -40,9 +40,11 @@ describe('least squares', () => {
 
 describe('bias and variance', () => {
   for (const family of ['poly', 'tree', 'knn'] as const)
-    it(`${family}: the two parts add up to the directly measured error`, () => {
+    it(`${family}: bias, variance and noise add up to the error on fresh noisy answers`, () => {
       const b = biasVariance({ truth: 'sinusoid', family, n: 40, noise: 0.4, repeats: 60, seed: 1, lambda: 0 });
-      b.complexity.forEach((_, k) => expect((b.bias2[k] + b.variance[k] + b.noise2) / b.expected[k]).toBeCloseTo(1, 10));
+      b.complexity.forEach((_, k) => expect((b.bias2[k] + b.variance[k] + b.noise2) / b.expected[k] - 1).toBeLessThan(0.03));
+      // Measured on its own draws, not computed from the parts.
+      expect(b.expected[0]).not.toBeCloseTo(b.bias2[0] + b.variance[0] + b.noise2, 9);
       const last = b.complexity.length - 1;
       expect(b.bias2[0]).toBeGreaterThan(10 * Math.min(...b.bias2));
       expect(b.variance[last]).toBeGreaterThan(b.variance[0]);

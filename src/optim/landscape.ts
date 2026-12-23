@@ -5,7 +5,7 @@
  */
 import { eigSym } from '../engine/linalg';
 import { RNG } from '../engine/rng';
-import { noGrad } from '../engine/tensor';
+import { noGrad, Tensor } from '../engine/tensor';
 import type { Model } from '../nn/model';
 import { Session, type LabConfig } from '../nn/session';
 import type { OptimizerConfig } from '../nn/optim';
@@ -146,6 +146,19 @@ export function computeSlice(c: SliceConfig, tick?: (d: number) => void): Slice 
       description = 'Two random directions of unit length through the final weights.';
     }
   }
+  const { X, y } = s.split(0);
+  // The running statistics of batch normalization depend on the history of training, not on the weights. Measuring
+  // them again from the whole training set at every point makes the loss a function of the weights alone.
+  const normalized = s.info.graph.nodes.some((n) => n.type === 'batchnorm');
+  const lossOf = (w: Float64Array): number => {
+    model.unflatten(w);
+    if (normalized) noGrad(() => model.forward(new Tensor(X, [y.length, X.length / y.length]), { calibrate: true }));
+    return s.trainer.evalLoss(X, y);
+  };
+  if (normalized) {
+    for (const t of trs) t.loss = t.points.map(lossOf);
+    description += ' At every point, batch normalization uses means and variances measured again from the whole training set.';
+  }
   const n11 = dot(d1, d1), n22 = dot(d2, d2), n12 = dot(d1, d2);
   const det = n11 * n22 - n12 * n12;
   const paths: SlicePath[] = trs.map((t) => {
@@ -174,12 +187,10 @@ export function computeSlice(c: SliceConfig, tick?: (d: number) => void): Slice 
     const half = Math.max((b1 - b0) / 2 + pad, (a1 - a0) * 0.32);
     b0 = mid - half; b1 = mid + half;
   }
-  const { X, y } = s.split(0);
   const at = (a: number, b: number) => {
     const w = new Float64Array(N);
     for (let i = 0; i < N; i++) w[i] = end[i] + a * d1[i] + b * d2[i];
-    model.unflatten(w);
-    return noGrad(() => s.trainer.evalLoss(X, y));
+    return lossOf(w);
   };
   const G = c.grid;
   const loss = new Float64Array(G * G);

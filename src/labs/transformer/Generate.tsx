@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { showToken } from '../../seq/tokenizer';
 import type { Generated, TransformerConfig, TransformerSnap } from '../../seq/transformer-lab';
 import { Button, Panel, Slider } from '../../ui/controls';
@@ -15,7 +15,7 @@ function words(tokens: string[]): number[][] {
   return out;
 }
 
-export function Generate({ snap, cfg, heads, call }: { snap: TransformerSnap; cfg: TransformerConfig; heads: string[]; call<T>(name: string, args?: unknown[]): Promise<T> }) {
+export function Generate({ snap, cfg, heads, call, built }: { snap: TransformerSnap; cfg: TransformerConfig; heads: string[]; call<T>(name: string, args?: unknown[]): Promise<T>; built: number }) {
   const c = useColors();
   const answer = snap.answerAt !== null;
   const start = cfg.task === 'text' ? (cfg.text.includes('old mara') ? 'old mara ' : snap.prompt.slice(0, 12)) : cfg.task === 'add' ? '3 + 9 =' : `${'31415926535'.slice(0, cfg.length)}|`;
@@ -25,6 +25,11 @@ export function Generate({ snap, cfg, heads, call }: { snap: TransformerSnap; cf
   const [pick, setPick] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const now = useRef(built);
+  now.current = built;
+  // Text written by a model that no longer exists, and a prompt that may not fit the new vocabulary.
+  useEffect(() => { setOut(null); setPick(null); setError(null); }, [built]);
+  useEffect(() => setPrompt(null), [cfg.task, cfg.text, cfg.length, cfg.modulus]);
   const set = (p: Partial<typeof o>) => setO({ ...o, ...p });
   const run = async (seed = o.seed) => {
     setBusy(true);
@@ -32,7 +37,8 @@ export function Generate({ snap, cfg, heads, call }: { snap: TransformerSnap; cf
     try {
       const n = answer ? (cfg.task === 'add' ? 1 : cfg.length) : o.n;
       const g = await call<Generated>('generate', [{ prompt: prompt ?? start, ...o, n, seed, heads }]);
-      setOut({ g, vocab: snap.vocab, step: snap.step, heads: heads.length });
+      if (now.current !== built) return;
+      setOut({ g, vocab: snap.vocab, step: g.step, heads: heads.length });
       setPick(0);
     } catch (e) {
       setError((e as Error).message);

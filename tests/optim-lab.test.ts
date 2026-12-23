@@ -58,6 +58,17 @@ describe('network loss slices', () => {
       if (directions === 'endpoints') { expect(s.paths[0].a[0]).toBeCloseTo(1, 9); expect(Math.abs(s.cosine)).toBeLessThan(1e-9); }
     }
   });
+  it('agrees with the path for networks with batch normalization too', () => {
+    const bn = { ...cfg, net: { ...cfg.net, norm: 'batch' as const } };
+    for (const directions of ['trajectory', 'endpoints'] as const) {
+      const s = computeSlice({ config: bn, optimizers: [opt], epochs: 25, directions, grid: 9, seed: 1, radius: 1 });
+      expect(s.centreLoss).toBeCloseTo(s.paths[0].loss.at(-1)!, 10);
+      expect(s.description).toMatch(/measured again/);
+      // The recalibrated loss is close to the one training reported with its running averages.
+      const t = trainPath(bn, opt, 25);
+      expect(Math.abs(s.centreLoss - t.loss.at(-1)!)).toBeLessThan(0.05);
+    }
+  });
   it('all optimizers start from identical weights', () => {
     const [a, b] = [trainPath(cfg, opt, 3), trainPath(cfg, { ...opt, kind: 'rmsprop' }, 3)];
     expect([...a.points[0]]).toEqual([...b.points[0]]);

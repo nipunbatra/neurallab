@@ -211,6 +211,17 @@ describe('short training lowers the energy distance', () => {
     });
 });
 
+it('the reconstruction term on the page is the expectation that training minimizes', () => {
+  const t = new GenTask({ gen: { ...defaultGen, model: 'vae', width: 40, depth: 2, lr: 0.004, batch: 64 }, target: 'moons', drawn: [], n: 1000, dataSeed: 3, budget: 400 }, defaultView);
+  while (!t.step());
+  const v = t.snapshot(false).view as { kind: 'vae'; recon: number; kl: number };
+  const m = (t as unknown as { model: Vae }).model;
+  const draws = Array.from({ length: 200 }, (_, i) => m.loss(t.heldout, new RNG(i)).terms);
+  const mean = (k: 'Reconstruction term' | 'KL term') => draws.reduce((s, d) => s + d[k], 0) / draws.length;
+  expect(Math.abs(v.recon - mean('Reconstruction term'))).toBeLessThan(0.05);
+  expect(v.kl).toBeCloseTo(mean('KL term'), 8);
+});
+
 it('a one-dimensional code cannot reconstruct the plane, a two-dimensional one can', () => {
   const err = (latent: 1 | 2) => {
     const m = new Autoencoder({ ...defaultGen, model: 'ae', latent, width: 32 });

@@ -9,6 +9,8 @@ export interface LoopTask {
   step(): boolean | void | Promise<boolean | void>;
   /** Plain data for the page. `full` asks for everything, not only what changed since the last snapshot. */
   snapshot(full: boolean): unknown | Promise<unknown>;
+  /** Runs when training comes to rest, before the page sees the result. A place for scores too slow to update at every step. */
+  rest?(): void | Promise<void>;
   /** Extra requests from the page, such as an intervention or a sample. */
   call?(name: string, args: unknown[]): unknown;
   dispose?(): void;
@@ -91,12 +93,13 @@ export function serve<C>(make: (config: C, busy: (label: string) => void) => Loo
           done = false;
           schedule(++epoch);
           break;
-        case 'pause': running = false; await send(false); break;
+        case 'pause': running = false; await task?.rest?.(); await send(false); break;
         case 'step': {
           running = false;
           const t0 = performance.now();
           for (let i = 0; i < m.n && task; i++) if (await task.step()) { done = true; break; }
           ms += performance.now() - t0;
+          await task?.rest?.();
           await send(false);
           break;
         }

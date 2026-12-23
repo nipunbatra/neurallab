@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { text } from '../../architecture/tasks';
-import { canConnect, connect, disconnect, insertAfter, remove, update } from '../../architecture/edit';
+import { branch, canConnect, connect, disconnect, insertAfter, remove, update } from '../../architecture/edit';
 import { ACTIVATIONS, INITS, LAYERS, type GraphInfo, type GraphSpec, type NodeSpec, type NodeType } from '../../nn/layers';
 import { Button, Check, Modal, NumberInput, Select, Slider } from '../../ui/controls';
 import { compact, int, plural } from '../../ui/format';
@@ -103,7 +103,7 @@ export function Palette({ graph, info, after, beside, onClose, commit }: { graph
           const no = why(t);
           return <button key={t} type="button" className="arch-choice" disabled={!!no} onClick={() => {
             const extra: Partial<NodeSpec> = t === 'transformer' && from ? { heads: from[1] % 2 === 0 ? 2 : 1, causal: false } : t === 'attention' && from ? { heads: from[1] % 2 === 0 ? 2 : 1 } : {};
-            const r = insertAfter(graph, after!, t, extra);
+            const r = (beside ? branch : insertAfter)(graph, after!, t, extra);
             commit(r.graph, r.id);
           }}><b>{LAYERS[t].label}</b><span>{no ? `${no}.`.replace('..', '.') : LAYERS[t].about}</span></button>;
         })}</div></section>;

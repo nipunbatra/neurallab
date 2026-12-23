@@ -10,6 +10,8 @@ export interface Loop<S> {
   busy: string | null;
   /** Milliseconds spent computing since the last reset. */
   ms: number;
+  /** Counts how often the task was built. Results kept outside the task belong to one build only. */
+  built: number;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -29,7 +31,7 @@ export function useLoop<S, C = unknown>(create: () => Worker, config: C, o: { me
   const seq = useRef(0);
   const opts = useRef(o);
   opts.current = o;
-  const [state, set] = useState({ snap: null as S | null, running: false, done: false, error: null as string | null, busy: 'Starting' as string | null, ms: 0 });
+  const [state, set] = useState({ snap: null as S | null, running: false, done: false, error: null as string | null, busy: 'Starting' as string | null, ms: 0, built: 0 });
   const live = useRef(false);
   live.current = state.running;
   const post = useCallback((m: LoopRequest) => worker.current?.postMessage(m), []);
@@ -42,7 +44,7 @@ export function useLoop<S, C = unknown>(create: () => Worker, config: C, o: { me
     w.onmessage = (e: MessageEvent<LoopReply>) => {
       const m = e.data;
       if (m.type === 'snapshot') {
-        set((s) => ({ snap: opts.current.merge ? opts.current.merge(m.full ? null : s.snap, m.snap as S, m.full) : (m.snap as S), running: m.running, done: m.done, error: null, busy: null, ms: m.ms }));
+        set((s) => ({ snap: opts.current.merge ? opts.current.merge(m.full ? null : s.snap, m.snap as S, m.full) : (m.snap as S), running: m.running, done: m.done, error: null, busy: null, ms: m.ms, built: s.built + (m.full ? 1 : 0) }));
         // A hidden tab never paints, so fall back to a timer.
         let acked = false;
         const ack = () => { if (!acked) { acked = true; w.postMessage({ type: 'ack' }); } };

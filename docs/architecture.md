@@ -31,9 +31,9 @@ reference/      Python scripts that produce the fixtures and check exported code
 
 **One description of a model.** The playground, the architecture editor, the accelerated engine and the exporters all read the same graph description. Shapes and parameter counts are inferred from it before any tensor exists, and tests compare them with the tensors that are then created.
 
-**The test set stays sealed.** Test scores are computed only after the reader opens the test set. Splits are made first, scaling is fitted on training rows, and early stopping watches the validation set.
+**The test set stays sealed.** In the playground, the evaluation page, the convolutional lab and the forecasting lab, test scores are computed only after the reader opens the test set. The generalization lab scores on fresh test data by design, because the test error is what it studies. Splits are made first, scaling is fitted on training rows, and early stopping watches the validation set.
 
-**Seeds.** Data, initial weights and shuffling have separate seeds, each with its own random stream. Changing the validation share does not change which points exist.
+**Seeds.** Data, initial weights and shuffling have separate seeds, each with its own random stream. Changing the validation share does not change which points exist. For drawn and imported data the test rows depend only on the number of rows, so trying several seeds never leaks test rows into training.
 
 **Conventions follow PyTorch** for optimizers, gradient clipping, GRU and LSTM gates, and batch normalization. Exported Keras code compensates for, or lists, the places where Keras differs.
 

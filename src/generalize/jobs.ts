@@ -74,6 +74,8 @@ export interface BiasVarianceOutput {
 }
 
 const GRID = 81;
+/** Test answers drawn at every grid point for every training set. */
+const FRESH = 4;
 
 export function biasVariance(q: BiasVarianceInput, tick?: (d: number) => void): BiasVarianceOutput {
   const f = TRUTH[q.truth]!;
@@ -119,18 +121,19 @@ export function biasVariance(q: BiasVarianceInput, tick?: (d: number) => void): 
   const bias2 = new Float64Array(C);
   const variance = new Float64Array(C);
   const expected = new Float64Array(C);
+  // Fresh noisy answers for every fit, the same for every complexity. They were used in no fit, so this is a real test.
+  const fresh = Array.from({ length: q.repeats }, (_, r) => { const g = root.fork(`test-${r}`); return Float64Array.from({ length: GRID * FRESH }, (_, j) => truth[Math.floor(j / FRESH)] + g.normal(0, q.noise)); });
   for (let k = 0; k < C; k++)
     for (let i = 0; i < GRID; i++) {
       let m = 0;
       let e = 0;
-      for (const p of fits[k]) { m += p[i] / q.repeats; e += (p[i] - truth[i]) ** 2 / q.repeats; }
+      fits[k].forEach((p, r) => { m += p[i] / q.repeats; for (let j = 0; j < FRESH; j++) e += (p[i] - fresh[r][i * FRESH + j]) ** 2 / (q.repeats * FRESH); });
       let v = 0;
       for (const p of fits[k]) v += (p[i] - m) ** 2 / q.repeats;
       bias2[k] += (m - truth[i]) ** 2 / GRID;
       variance[k] += v / GRID;
       expected[k] += e / GRID;
     }
-  for (let k = 0; k < C; k++) expected[k] += noise2;
   return { grid, truth, complexity, bias2, variance, expected, train, fits, sample, noise2 };
 }
 

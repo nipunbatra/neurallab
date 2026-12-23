@@ -8,12 +8,14 @@ import { Button, Panel, Segmented } from '../../ui/controls';
 import { fmt, int } from '../../ui/format';
 import { MapPlot, TintChips, defaultTint, type Tint } from './plots';
 import { useSettledMap, type WithFixed } from './MapView';
+import { maxPerplexity } from '../../repr/config';
 import { keepFixed, makeWorker } from './index';
 
 interface Variant { key: string; title: string; run: MapRun }
 
 function variants(base: MapRun, method: 'tsne' | 'umap'): Variant[] {
-  const n = method === 'tsne' ? [5, 30, 100] : [5, 15, 60];
+  const most = maxPerplexity(base.data.n);
+  const n = method === 'tsne' ? (most < 60 ? [5, 15, most] : [5, 30, Math.min(100, most)]) : [5, 15, 60];
   const mk = (title: string, seed: number, size: number): Variant => ({
     key: `${method}-${seed}-${size}`, title,
     run: { ...base, method, budget: method === 'tsne' ? 1000 : 400, tsne: { ...base.tsne, init: 'random', seed, perplexity: size }, umap: { ...base.umap, seed, neighbours: size } },

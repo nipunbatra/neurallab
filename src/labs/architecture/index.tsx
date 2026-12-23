@@ -126,7 +126,7 @@ export default function Architecture() {
           {shape.s && <p className="small muted" style={{ marginTop: 10 }}>Data arrives as {shape.s.input.length > 1 ? text(shape.s.input) : a.task === 'letters' ? `${shape.s.input[0]} letters` : `${shape.s.input[0]} numbers`}. The network must end with {shape.s.outputs === 1 ? 'one number' : `${shape.s.outputs} numbers`}: {shape.s.outputMeaning}.</p>}
         </Panel>
         <Panel title="How much gradient reaches each layer" note="Typical size of the gradient, on a fixed batch, for one parameter of each layer.">
-          {S ? <Gradients snap={S} order={info.order.map((n) => n.id)} /> : <p className="small muted">Appears once the network fits together.</p>}
+          {S ? <Gradients snap={S} order={info.order.map((n) => n.id)} frozen={graph.nodes.filter((n) => n.frozen).map((n) => n.id)} /> : <p className="small muted">Appears once the network fits together.</p>}
         </Panel>
       </div>
       {S && <Panel title="Loss" w={6}><LineChart height={240} logY xLabel="Epoch" yLabel="Loss" series={[{ name: 'Training', color: c.ink, x: S.history.map((h) => h.epoch), y: S.history.map((h) => h.train) }, { name: 'Validation', color: c.cat[2], x: S.history.map((h) => h.epoch), y: S.history.map((h) => h.val) }]} /></Panel>}
@@ -140,7 +140,7 @@ export default function Architecture() {
   );
 }
 
-function Gradients({ snap, order }: { snap: ArchSnap; order: string[] }) {
+function Gradients({ snap, order, frozen }: { snap: ArchSnap; order: string[]; frozen: string[] }) {
   const rows = order.filter((id) => snap.layers[id]);
   const v = rows.map((id) => snap.layers[id].grad).filter((g) => g > 0);
   if (!v.length) return <p className="small muted">No layer has parameters.</p>;
@@ -151,7 +151,7 @@ function Gradients({ snap, order }: { snap: ArchSnap; order: string[] }) {
   return (
     <div className="arch-grads" role="table" aria-label="Gradient size for each layer">
       {rows.map((id) => { const g = snap.layers[id].grad; return (
-        <div key={id} role="row"><span role="cell">{id}</span><span className="track" role="cell" aria-hidden>{ticks.map((t) => <i key={t} style={{ left: x(10 ** t) }} />)}{g > 0 && <b style={{ left: x(g) }} />}</span><span role="cell" className="val">{g > 0 ? sig(g) : 'frozen'}</span></div>
+        <div key={id} role="row"><span role="cell">{id}</span><span className="track" role="cell" aria-hidden>{ticks.map((t) => <i key={t} style={{ left: x(10 ** t) }} />)}{g > 0 && <b style={{ left: x(g) }} />}</span><span role="cell" className="val">{g > 0 ? sig(g) : frozen.includes(id) ? 'frozen' : '0'}</span></div>
       ); })}
       <div aria-hidden><span /><span className="track axis">{ticks.map((t) => <small key={t} style={{ left: x(10 ** t) }}>{t >= -2 && t <= 2 ? String(+(10 ** t).toPrecision(1)) : `1e${t}`.replace('-', '−')}</small>)}</span><span /></div>
     </div>

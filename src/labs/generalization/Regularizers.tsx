@@ -40,7 +40,7 @@ export function Regularizers({ tabs }: { tabs: React.ReactNode }) {
   const [sel, setSel] = useState<Id>('none');
   const [run, setRun] = useState(0);
   const batch = useBatch<SessionJob>();
-  const [done, setDone] = useState<{ ids: Id[]; seeds: number; data: LabConfig['data'] } | null>(null);
+  const [done, setDone] = useState<{ ids: Id[]; seeds: number; data: LabConfig['data']; jobs: SessionJob[] } | null>(null);
 
   const make = (id: Id, s: number): LabConfig => {
     const train = data.n * (id === 'data' ? 4 : 1);
@@ -60,7 +60,7 @@ export function Regularizers({ tabs }: { tabs: React.ReactNode }) {
   const ids = CONDITIONS.filter((q) => on[q.id] || q.id === 'none').map((q) => q.id);
   const start = () => {
     const jobs: SessionJob[] = ids.flatMap((id) => Array.from({ length: seeds }, (_, s) => ({ kind: 'session' as const, config: make(id, s), test: true, field: 44, points: 100 })));
-    setDone({ ids, seeds, data });
+    setDone({ ids, seeds, data, jobs });
     setRun(0);
     setSel('none');
     void batch.run(jobs);
@@ -141,7 +141,7 @@ export function Regularizers({ tabs }: { tabs: React.ReactNode }) {
           </ul> : <p className="muted">Finish the runs to see a summary.</p>}
           general={<ul><li>No regularizer helps on every problem. Too much of any of them causes underfitting.</li><li>These intervals cover variation between runs on this one problem. They say nothing about other datasets.</li><li>With several remedies compared at once, one in twenty 95% intervals misses the truth by chance.</li></ul>} />
         <Panel title={`Run ${run + 1}, what each network learned`}>
-          <div className="mini-grid">{D.ids.map((id) => <Learned key={id} title={label(id)} cfg={make(id, run)} r={res(id)[run] ?? null} selected={id === sel} />)}</div>
+          <div className="mini-grid">{D.ids.map((id) => <Learned key={id} title={label(id)} cfg={D.jobs[D.ids.indexOf(id) * D.seeds + run].config} r={res(id)[run] ?? null} selected={id === sel} />)}</div>
         </Panel>
       </>}
     </Lab>
@@ -157,7 +157,7 @@ function Learned({ title, cfg, r, selected }: { title: string; cfg: LabConfig; r
     for (let i = 0; i < ds.n; i++) if (ds.split[i] === TRAIN) pts.push({ x: ds.X[i * ds.d], y: ds.task === 'classification' ? ds.X[i * ds.d + 1] : ds.y[i], k: ds.task === 'classification' ? ds.y[i] : -1 });
     return { ds, pts, domain: domainOf(ds, cfg.data) };
   }, [key]);
-  const grid = useMemo(() => Array.from({ length: 160 }, (_, i) => domain.x0 + ((i + 0.5) / 160) * (domain.x1 - domain.x0)), [domain]);
+  const grid = useMemo(() => Array.from({ length: 160 }, (_, i) => domain.x0 + (i / 159) * (domain.x1 - domain.x0)), [domain]);
   return (
     <figure className="mini" data-selected={selected}>
       <figcaption>{title}{r?.diverged ? ' (diverged)' : ''}</figcaption>

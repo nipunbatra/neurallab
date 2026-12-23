@@ -12,6 +12,8 @@ import { CurvePlot, FieldPlot, MarkerKey, type PlotPoint } from '../../ui/plots'
 import { useColors } from '../../ui/theme';
 import { Evidence } from './Evidence';
 
+/** Shifted points can leave the training range, and what the network does out there is the point. */
+const WIDE = { x0: -6, x1: 6, y0: -4, y1: 4 };
 const AMOUNTS = Array.from({ length: 11 }, (_, i) => i / 10);
 type ShiftJob = Extract<Job, { kind: 'shift' }>;
 
@@ -32,7 +34,7 @@ export function Shift({ tabs }: { tabs: React.ReactNode }) {
   };
   const start = () => {
     setRan({ cfg: make(0), kind: use, seeds });
-    void batch.run([{ kind: 'session', config: make(0), field: 80 }, ...Array.from({ length: seeds }, (_, s) => ({ kind: 'shift' as const, config: make(s), shift: use, amounts: AMOUNTS }))]);
+    void batch.run([{ kind: 'session', config: make(0), field: 80, domain: cls ? undefined : WIDE }, ...Array.from({ length: seeds }, (_, s) => ({ kind: 'shift' as const, config: make(s), shift: use, amounts: AMOUNTS }))]);
   };
   const R = ran;
   const model = batch.jobs[0]?.kind === 'session' ? (batch.results[0] as { field: Float32Array; fieldSize: number } | null) : null;
@@ -69,12 +71,12 @@ export function Shift({ tabs }: { tabs: React.ReactNode }) {
         </Group>
       </>}>
       {tabs}
-      {batch.running && <Progress value={batch.progress} label={`${runs.length} of ${seeds} networks scored`} onStop={batch.stop} />}
+      {batch.running && <Progress value={batch.progress} label={`${runs.length} of ${R?.seeds ?? seeds} networks scored`} onStop={batch.stop} />}
       {batch.error && <Note kind="bad">{batch.error}</Note>}
       {!R ? <Panel title="Ready to run"><p>This trains {seeds} networks on unshifted data. Each is then scored, unchanged, on test sets shifted by eleven increasing amounts.</p><p className="muted">Predict which falls faster as the data move: accuracy, or the network’s confidence.</p><div><Button variant="primary" onClick={start}>Train {plural(seeds, 'network')}</Button></div></Panel> : <>
         <Panel title="Same network, moving test data" w={6} note={`${SHIFTS.find((s) => s.value === R.kind)!.label}, amount ${amount.toFixed(1)}.`}>
           {scene && (rCls ? <FieldPlot domain={dom} field={model?.field} G={model?.fieldSize} K={scene.ds.classes} points={[...scene.tr, ...scene.te]} boundary label="Decision regions with training and shifted test points" />
-            : <CurvePlot domain={{ x0: -6, x1: 6, y0: -4, y1: 4 }} height={330} label="Fitted curve with training and shifted test points" curves={[]} points={[...scene.tr.map((p) => ({ x: p.x, y: p.y, faded: true })), ...scene.te.map((p) => ({ x: p.x, y: p.y, hollow: true }))]} />)}
+            : <CurvePlot domain={WIDE} height={330} label="Fitted curve with training and shifted test points" curves={model ? [{ x: Float64Array.from({ length: model.fieldSize }, (_, i) => WIDE.x0 + (i / (model.fieldSize - 1)) * (WIDE.x1 - WIDE.x0)), y: model.field.subarray(0, model.fieldSize), name: 'Network', color: c.ink }] : []} points={[...scene.tr.map((p) => ({ x: p.x, y: p.y, faded: true })), ...scene.te.map((p) => ({ x: p.x, y: p.y, hollow: true }))]} />)}
           <Slider label="Amount of shift" value={amount} min={0} max={1} step={0.1} onChange={setAmount} />
           <p className="small muted row tight"><MarkerKey k={0} color={c.ink3} />training <MarkerKey k={0} color={c.ink} hollow />test</p>
         </Panel>

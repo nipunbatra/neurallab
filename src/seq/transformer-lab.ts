@@ -70,6 +70,8 @@ export interface GeneratedToken {
   probability: number;
 }
 export interface Generated {
+  /** The training step whose weights wrote this. */
+  step: number;
   prompt: number[];
   tokens: GeneratedToken[];
 }
@@ -270,7 +272,7 @@ export class TransformerLab implements LoopTask {
       });
       ids.push(id);
     }
-    return { prompt, tokens };
+    return { step: this.step_, prompt, tokens };
   }
 
   private problems(): Problem[] {
@@ -314,10 +316,10 @@ export class TransformerLab implements LoopTask {
   }
 
   /** Held-out loss change from silencing each head alone, layers × heads. */
-  headImportance(): { base: number; loss: number[] } {
+  headImportance(): { step: number; base: number; loss: number[] } {
     const { layers, heads } = this.cfg;
     const base = this.validate().loss;
-    return { base, loss: Array.from({ length: layers * heads }, (_, i) => this.validate(Float64Array.from({ length: layers * heads }, (_, j) => (i === j ? 0 : 1))).loss - base) };
+    return { step: this.step_, base, loss: Array.from({ length: layers * heads }, (_, i) => this.validate(Float64Array.from({ length: layers * heads }, (_, j) => (i === j ? 0 : 1))).loss - base) };
   }
 
   call(name: string, args: unknown[]): unknown {

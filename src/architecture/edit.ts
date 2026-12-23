@@ -25,9 +25,9 @@ export function insertAfter(g: GraphSpec, after: string, type: NodeType, extra: 
 }
 
 /** Adds a layer beside the main path: it reads from `after`, and nothing reads it yet. */
-export function branch(g: GraphSpec, after: string, type: NodeType): { graph: GraphSpec; id: string } {
+export function branch(g: GraphSpec, after: string, type: NodeType, extra: Partial<NodeSpec> = {}): { graph: GraphSpec; id: string } {
   const id = freshId(g, type);
-  return { graph: { ...g, nodes: [...g.nodes, makeNode(type, id, [after])] }, id };
+  return { graph: { ...g, nodes: [...g.nodes, makeNode(type, id, [after], extra)] }, id };
 }
 
 /** Removes a layer and joins its neighbours. */

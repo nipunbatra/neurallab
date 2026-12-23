@@ -14,6 +14,7 @@ The app claims that every number on screen is computed. This page says how that 
 | Exported PyTorch scripts (24 cases) | the browser's own session | 2e-15 with the same weights, 8.1e-14 after full-batch training |
 | Exported Keras scripts | the browser's own session | 6e-16 to 7.4e-5 after training, apart from the known differences below |
 | Exported TypeScript | the browser's own session | six decimals, including dropout and early stopping |
+| Defects found in review | a test each, in `tests/regressions.test.ts` and `e2e/regressions.spec.ts` | must not return |
 | Accelerated image engine | reference engine, on the reader's device | rejected above 1e-3 |
 
 The Verification page repeats 64 of these checks in the reader's browser. One of them deliberately breaks a gradient and passes only if the comparison notices.

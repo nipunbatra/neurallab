@@ -114,10 +114,32 @@ describe('training a forecaster', () => {
     const run = (seed: number) => { const l = new ForecastLab({ ...defaultForecast, cell: 'gru', units: 10, window: 24, steps: 250, horizon: 24, seed }); while (!l.step()); return l.snapshot(true); };
     const a = run(1);
     expect(a.valLoss).toBeLessThan(0.6 * a.fixed!.lastMse);
-    expect(a.test.model).toBeLessThan(Math.min(a.test.last, a.test.season));
+    expect(a.one.model).toBeLessThan(Math.min(a.one.last, a.one.season));
     expect(a.errors.model.at(-1)!).toBeLessThan(a.errors.last.at(-1)!);
     expect(run(1).valLoss).toBe(a.valLoss);
     expect(run(2).valLoss).not.toBe(a.valLoss);
+  });
+});
+
+describe('the test part of a series', () => {
+  it('stays out of every number until it is opened', () => {
+    const base = makeSeries('sines', 600, 0.05, 1);
+    const make = (tail: number) => {
+      const values = base.values.slice();
+      for (let i = 510; i < 600; i++) values[i] += tail;
+      const l = new ForecastLab({ ...defaultForecast, series: 'power', window: 16, units: 6, horizon: 20, batch: 8, steps: 20 }, { ...base, values });
+      while (!l.step());
+      l.call('origin', [599]);
+      return l;
+    };
+    const [a, b] = [make(0), make(50)];
+    const strip = (l: ForecastLab) => JSON.stringify(l.snapshot(false));
+    expect(a.snapshot(false).test).toBeNull();
+    expect(strip(a)).toBe(strip(b));
+    expect(a.snapshot(false).view.origin + a.snapshot(false).view.horizon).toBeLessThanOrEqual(510);
+    a.call('test', []); b.call('test', []);
+    expect(a.snapshot(false).test!.one.model).toBeLessThan(b.snapshot(false).test!.one.model);
+    expect(a.snapshot(false).one).toEqual(b.snapshot(false).one);
   });
 });
 

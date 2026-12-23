@@ -220,13 +220,13 @@ function Smoothing({ snap, cfg, call }: { snap: Snap; cfg: GraphConfig; call<T>(
   const deep = rows[rows.length - 1];
   const drop = best && deep ? mean(best.test) - mean(deep.test) : 0;
   return (
-    <Panel w={5} title="Too much averaging" note="Averaging over neighbours again and again, with no learned weights at all, makes every node look the same.">
+    <Panel w={5} title="Too much averaging" note="Averaging over neighbours again and again, with no learned weights at all, makes all nodes that are linked, directly or through others, look alike.">
       <LineChart series={[{ name: 'Average difference between two nodes', x: s.map((_, i) => i), y: s, color: c.ink }]} xLabel="Rounds of averaging" yLabel="1 − cosine similarity" height={170} yDomain={[0, Math.max(...s) * 1.05]} />
       <div className="row between" style={{ margin: '14px 0 6px' }}><h3>Does depth hurt a trained network?</h3><Button size="sm" disabled={busy} onClick={run}>{busy ? 'Training' : 'Train eight depths'}</Button></div>
       {rows.length ? <>
         <LineChart series={[{ name: 'Labelled nodes', x: rows.map((r) => r.depth), y: rows.map((r) => mean(r.train)), color: c.ink, points: true }, { name: 'Unlabelled nodes', x: rows.map((r) => r.depth), y: rows.map((r) => mean(r.test)), color: c.cat[2], points: true }]} xLabel="Layers" yLabel="Nodes right" format={pct} yDomain={[0, 1.02]} xDomain={[1, 16]} height={190} />
         {!busy && best && deep && <p className="small muted" style={{ marginTop: 6 }}>
-          Average of three seeds, {cfg.steps} steps each. Best at {best.depth === 1 ? 'one layer' : `${best.depth} layers`} with {pct(mean(best.test))}; {deep.depth} layers reach {pct(mean(deep.test))}.
+          Average of three seeds, {cfg.steps} steps each. On these unlabelled nodes, best at {best.depth === 1 ? 'one layer' : `${best.depth} layers`} with {pct(mean(best.test))}; {deep.depth} layers reach {pct(mean(deep.test))}.
           {drop > 0.08 ? (cfg.skip ? ' Even skip connections do not save the deepest network here.' : mean(deep.train) < 0.95 ? ' The deepest network cannot even fit the labelled nodes. Turn on skip connections and measure again.' : ' Turn on skip connections and measure again.') : ' On this graph, training makes up for the averaging.'}
         </p>}
       </> : <p className="small muted">Trains fresh networks with 1 to 16 layers, three seeds each. It takes a few seconds.</p>}

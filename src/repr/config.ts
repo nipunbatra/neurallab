@@ -12,6 +12,8 @@ export interface TsneConfig {
   /** Steps during which attractions are multiplied by the exaggeration. */
   early: number;
 }
+/** t-SNE needs at least three times as many points as the perplexity. */
+export const maxPerplexity = (n: number): number => Math.floor((n - 1) / 3);
 export const defaultTsne: TsneConfig = { perplexity: 30, seed: 0, init: 'pca', exaggeration: 12, early: 250 };
 
 export interface UmapConfig { neighbours: number; minDist: number; seed: number; epochs: number }

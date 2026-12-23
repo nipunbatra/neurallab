@@ -245,7 +245,7 @@ export class Session {
   private best = { val: Infinity, epoch: 0, state: null as TrainerState | null };
   private sent = 0;
   private repIdx: Int32Array;
-  private grid: { size: number; X: Float64Array } | null = null;
+  private grid: { size: number; domain: Domain; X: Float64Array } | null = null;
   private unitGrid: Float64Array | null = null;
   readonly unitSize = 26;
 
@@ -456,13 +456,13 @@ export class Session {
 
   // ---- measurements -------------------------------------------------------
 
-  /** Output over the drawn domain. Extra input dimensions are held at their training mean. */
-  outputField(size: number): Float32Array {
+  /** Output over the drawn domain, or a wider one. Extra input dimensions are held at their training mean. */
+  outputField(size: number, domain: Domain = this.info.domain): Float32Array {
     const { ds } = this.prep;
-    const { domain, task, classes } = this.info;
-    if (!this.grid || this.grid.size !== size) {
+    const { task, classes } = this.info;
+    if (!this.grid || this.grid.size !== size || this.grid.domain !== domain) {
       const raw = task === 'regression' ? lineGrid(ds.d, domain, size, this.trainMeans()) : domainGrid(ds.d, domain, size, this.trainMeans());
-      this.grid = { size, X: this.prep.transform(raw) };
+      this.grid = { size, domain, X: this.prep.transform(raw) };
     }
     const n = this.grid.X.length / this.prep.d;
     const out = this.trainer.predict(this.grid.X);

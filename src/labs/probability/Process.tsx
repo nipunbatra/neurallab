@@ -98,7 +98,7 @@ export function Process() {
       <Panel w={5} title="This model">
         <Stats items={[{ label: 'Log evidence', value: fmt(fit.logMarginal) }, { label: 'Data fit', value: fmt(fit.fit) }, { label: 'Complexity', value: fmt(fit.complexity) }]} />
         <div style={{ margin: '10px 0' }}><Tex block>{`\\begin{aligned}\\log p(y) = &\\underbrace{-\\tfrac12 y^\\top K^{-1} y}_{\\text{data fit}} \\; \\underbrace{-\\,\\tfrac12\\log|K|}_{\\text{complexity}} \\\\ &- \\tfrac n2\\log 2\\pi\\end{aligned}`}</Tex></div>
-        <p className="small muted">The process has mean zero, so far from the data it returns to zero with the prior's spread.</p>
+        <p className="small muted">{farAway(spec)}</p>
         {pts.length > 0 && spec.noise < 0.03 && <div style={{ marginTop: 8 }}><Note kind="warn">With almost no noise the function must pass through every point, which can force violent wiggles between close points.</Note></div>}
       </Panel>
       <Panel w={3} title="Shape of the kernel"><LineChart height={190} series={[{ name: 'k(0, x)', x: lag.r, y: lag.k, color: c.cat[0] }]} xLabel="Distance" yLabel="Covariance" title={spec.a.kind === 'linear' || (spec.op !== 'none' && spec.b.kind === 'linear') ? 'k(0, x). A linear kernel depends on position too.' : 'k(0, x)'} /></Panel>
@@ -119,4 +119,14 @@ function PartControls({ label, p, set, hideVariance }: { label: string; p: Part;
       {p.kind === 'periodic' && <Slider label="Period" value={p.period} min={0.3} max={10} log onChange={(period) => set({ ...p, period })} />}
     </>
   );
+}
+
+/** What the model believes far from the data, which depends on whether its covariance fades with distance. */
+function farAway(s: GpSpec): string {
+  const kinds = s.op === 'none' ? [s.a.kind] : [s.a.kind, s.b.kind];
+  const fades = (k: GpKind) => k !== 'linear' && k !== 'periodic';
+  if (s.op === 'mul' && kinds.includes('linear') && kinds.some(fades)) return 'Far from the data the prediction returns to zero, but a linear factor makes the uncertainty grow with distance.';
+  if (kinds.includes('linear')) return 'A linear kernel carries its trend on forever, so far from the data the prediction and its uncertainty keep growing.';
+  if (s.op === 'mul' ? kinds.some(fades) : kinds.every(fades)) return 'The process has mean zero, so far from the data it returns to zero with the prior’s spread.';
+  return 'A periodic kernel ties every point to those whole periods away, so the pattern repeats and the prediction never fully returns to the prior.';
 }

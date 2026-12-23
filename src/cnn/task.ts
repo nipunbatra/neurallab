@@ -38,6 +38,8 @@ export class CnnTask implements LoopTask {
   private label: number | null;
   private target: number;
   private burst = 1;
+  /** The training step at which each network was last scored. */
+  private readonly scored: Record<Which, number> = { cnn: -1, dense: -1 };
   private clean: { state: ModelState; scores: Scores } | null = null;
   private test: CnnSnap['test'] = null;
 
@@ -105,8 +107,15 @@ export class CnnTask implements LoopTask {
       now[w] = { loss, accuracy };
       judged[w] = { pred, confidence };
     }
+    for (const w of only) this.scored[w] = this.nets[w].step;
     this.now = now;
     this.judged = judged;
+  }
+
+  /** Scores whatever has been trained since the last measurement, so the numbers on the page belong to the current weights. */
+  async rest(): Promise<void> {
+    const old = NAMES.filter((w) => this.scored[w] !== this.nets[w].step);
+    if (old.length) await this.evaluate(old);
   }
 
   private advance(): void {
@@ -170,6 +179,7 @@ export class CnnTask implements LoopTask {
         const e = cnn.epoch;
         this.advance();
         if (cnn.epoch !== e) await this.closeEpoch();
+        await this.rest();
         return null;
       }
       case 'image': {
@@ -182,6 +192,7 @@ export class CnnTask implements LoopTask {
       case 'weights': {
         const [key, changes] = args as [string, [number, number][]];
         await cnn.sync();
+        if (!this.clean) await this.rest();
         this.clean ??= { state: cnn.host.getState(), scores: this.now.cnn };
         const p = cnn.host.params.get(key)!.tensor;
         for (const [i, v] of changes) p.data[i] = v;
@@ -207,7 +218,7 @@ export class CnnTask implements LoopTask {
         const y = this.valY.subarray(0, n);
         const x = tf.tensor(X, [n, this.size, this.size, 1]);
         try {
-          return { n, cnn: (await this.judge('cnn', x, y)).accuracy, dense: (await this.judge('dense', x, y)).accuracy };
+          return { n, step: cnn.step, cnn: (await this.judge('cnn', x, y)).accuracy, dense: (await this.judge('dense', x, y)).accuracy };
         } finally {
           x.dispose();
         }

@@ -29,6 +29,9 @@ export const defaultForecast: ForecastConfig = {
 
 export interface ErrorByHorizon { model: number[]; last: number[]; season: number[]; origins: number }
 
+/** Typical error one step ahead, for the network and the two baselines. */
+export interface OneStep { model: number; last: number; season: number }
+
 export interface ForecastSnap {
   part: 'forecast';
   /** Sent once per task; the page keeps it. */
@@ -46,9 +49,11 @@ export interface ForecastSnap {
   diverged: boolean;
   /** Steps ahead in `errors` and `view`; the page can change it without training again. */
   horizon: number;
-  /** One-step errors on the test part, in the units of the series. */
-  test: { model: number; last: number; season: number };
+  /** Errors on the validation part, in the units of the series. These may guide choices. */
+  one: OneStep;
   errors: ErrorByHorizon;
+  /** The same for the test part, once the reader has asked for it. */
+  test: { one: OneStep; errors: ErrorByHorizon; step: number } | null;
   /** The forecast the page is showing. */
   view: {
     origin: number; horizon: number; model: Float64Array; last: Float64Array; season: Float64Array;
@@ -58,6 +63,8 @@ export interface ForecastSnap {
 }
 
 const EVAL_EVERY = 10;
+/** The longest forecast that fits in both held-out parts. */
+export const maxHorizon = (s: Split): number => Math.max(1, Math.min(s.val - s.train, s.n - s.val) - 1);
 
 export class ForecastLab implements LoopTask {
   readonly series: Series;
@@ -79,7 +86,8 @@ export class ForecastLab implements LoopTask {
   private origin: number;
   private horizon: number;
   private errors!: ErrorByHorizon;
-  private test!: ForecastSnap['test'];
+  private one!: OneStep;
+  private test: ForecastSnap['test'] = null;
 
   constructor(readonly cfg: ForecastConfig, power?: Series) {
     if (cfg.series === 'power' && !power) throw new Error('The power series has not been loaded');
@@ -95,8 +103,8 @@ export class ForecastLab implements LoopTask {
     this.valTargets = spread(...targetRange(this.split, 'val', Math.max(L, this.series.season)), 200);
     this.probe = spread(...targetRange(this.split, 'val', L), 16);
     this.baseline = { last: this.naive(this.valTargets, 1), season: this.naive(this.valTargets, this.series.season) };
-    const [a, b] = targetRange(this.split, 'test', L);
-    this.horizon = cfg.horizon;
+    const [a, b] = targetRange(this.split, 'val', Math.max(L, this.series.season));
+    this.horizon = Math.min(cfg.horizon, maxHorizon(this.split));
     this.origin = Math.min(a + Math.floor((b - a) / 4), Math.max(a, b - cfg.horizon));
     this.initial = this.model.sensitivity(this.windows(this.probe), this.probe.length);
     this.validate();
@@ -139,20 +147,25 @@ export class ForecastLab implements LoopTask {
     return val;
   }
 
-  /** Test errors: one step ahead on up to 300 targets, and by horizon from up to 24 starting points. */
   private evaluate(): void {
+    Object.assign(this, this.measure('val'));
+    if (this.test) this.test = { ...this.measure('test'), step: this.n };
+  }
+
+  /** Errors one step ahead on up to 300 targets, and by horizon from up to 24 starting points. */
+  private measure(part: 'val' | 'test'): { one: OneStep; errors: ErrorByHorizon } {
     const { sd } = this.scaler;
     const s = this.series.season;
     const L = Math.max(this.cfg.window, s);
-    const targets = spread(...targetRange(this.split, 'test', L), 300);
+    const targets = spread(...targetRange(this.split, part, L), 300);
     const y = this.model.predict(this.windows(targets), targets.length);
     const rmse = (e: number) => Math.sqrt(e) * sd;
-    this.test = {
+    const one = {
       model: rmse(targets.reduce((q, t, i) => q + (y[i] - this.scaled[t]) ** 2, 0) / targets.length),
       last: rmse(this.naive(targets, 1)), season: rmse(this.naive(targets, s)),
     };
     const H = this.horizon;
-    const [a, b] = targetRange(this.split, 'test', L);
+    const [a, b] = targetRange(this.split, part, L);
     const origins = spread(a, Math.max(a + 1, b - H + 1), 24);
     const roll = this.model.rollout(this.windows(origins), origins.length, H);
     const by = (f: (o: number, i: number) => ArrayLike<number>) => {
@@ -160,9 +173,10 @@ export class ForecastLab implements LoopTask {
       origins.forEach((o, i) => { const p = f(o, i); for (let h = 0; h < H; h++) e[h] += (p[h] - this.scaled[o + h]) ** 2 / origins.length; });
       return Array.from(e, rmse);
     };
-    this.errors = {
+    const errors = {
       model: by((_, i) => roll.subarray(i * H, (i + 1) * H)), last: by((o) => persistence(this.scaled, o, H)), season: by((o) => seasonalNaive(this.scaled, o, H, s)), origins: origins.length,
     };
+    return { one, errors };
   }
 
   step(): boolean {
@@ -179,7 +193,7 @@ export class ForecastLab implements LoopTask {
     const { mean, sd } = this.scaler;
     const { window: L, units: U } = this.cfg;
     const o = this.origin;
-    const H = Math.min(this.horizon, this.split.n - o);
+    const H = Math.min(this.horizon, this.end - o);
     const w = this.windows([o]);
     const back = (v: Float64Array) => v.map((q) => q * sd + mean);
     const t = noGrad(() => this.model.forward(new Tensor(w, [1, L])));
@@ -199,23 +213,30 @@ export class ForecastLab implements LoopTask {
         lastMse: this.baseline.last, seasonMse: this.baseline.season, initial: this.initial,
       } } : {}),
       step: this.n, total: this.cfg.steps, trainLoss: this.running, valLoss: this.history.val.at(-1)!, gradNorm: this.gradNorm, history: this.history, diverged: this.diverged, horizon: this.horizon,
-      test: this.test, errors: this.errors, view: this.view(), reach: this.model.sensitivity(this.windows(this.probe), this.probe.length),
+      one: this.one, errors: this.errors, test: this.test, view: this.view(), reach: this.model.sensitivity(this.windows(this.probe), this.probe.length),
     };
   }
 
   call(name: string, args: unknown[]): unknown {
     if (name === 'origin') {
-      const [a, b] = [Math.max(this.cfg.window, this.series.season), this.split.n - 2];
+      const [a, b] = [Math.max(this.cfg.window, this.series.season), this.end - 2];
       this.origin = Math.max(a, Math.min(b, Math.round(args[0] as number)));
       return this.origin;
     }
     if (name === 'horizon') {
-      this.horizon = Math.max(1, Math.min(this.split.n - this.split.val - 1, Math.round(args[0] as number)));
+      this.horizon = Math.max(1, Math.min(maxHorizon(this.split), Math.round(args[0] as number)));
       this.evaluate();
       return this.horizon;
     }
+    if (name === 'test') {
+      this.test = { ...this.measure('test'), step: this.n };
+      return null;
+    }
     throw new Error(`Unknown request ${name}`);
   }
+
+  /** Forecasts are compared with what followed only up to here: the test part stays out until it is opened. */
+  private get end(): number { return this.test ? this.split.n : this.split.val; }
 
   get recurrent(): boolean { return isRecurrent(this.cfg.cell); }
 }

@@ -27,6 +27,8 @@ export type Hook = (node: string, site: string, t: Tensor) => Tensor | void;
 
 export interface ForwardOptions {
   training?: boolean;
+  /** Sets the running statistics of batch normalization to those of this input, then predicts as usual. */
+  calibrate?: boolean;
   rng?: RNG;
   hook?: Hook;
 }
@@ -203,15 +205,16 @@ export class Model {
         const b = this.p(id, 'beta');
         const mu = this.buffers.get(`${id}/mean`)!;
         const va = this.buffers.get(`${id}/var`)!;
-        if (opts.training) {
+        if (opts.training || opts.calibrate) {
           const r = batchNormTrain(x);
           const count = x.size / mu.length;
           const unbias = count > 1 ? count / (count - 1) : 1;
+          const rate = opts.calibrate ? 1 : 0.1;
           for (let j = 0; j < mu.length; j++) {
-            mu[j] += 0.1 * (r.mean[j] - mu[j]);
-            va[j] += 0.1 * (r.variance[j] * unbias - va[j]);
+            mu[j] += rate * (r.mean[j] - mu[j]);
+            va[j] += rate * (r.variance[j] * unbias - va[j]);
           }
-          return add(mul(r.out, g), b);
+          if (!opts.calibrate) return add(mul(r.out, g), b);
         }
         const inv = va.map((v) => 1 / Math.sqrt(v + 1e-5));
         const z = mul(add(x, new Tensor(mu.map((v) => -v), [mu.length])), new Tensor(inv, [mu.length]));

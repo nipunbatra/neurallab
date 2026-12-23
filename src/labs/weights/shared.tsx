@@ -22,7 +22,7 @@ export function Prediction({ config, state, label, height = 230 }: { config: Lab
   if (reg) {
     const n = 160;
     const D = info.domain;
-    const x = Float64Array.from({ length: n }, (_, i) => D.x0 + ((i + 0.5) / n) * (D.x1 - D.x0));
+    const x = Float64Array.from({ length: n }, (_, i) => D.x0 + (i / (n - 1)) * (D.x1 - D.x0));
     return <CurvePlot domain={D} height={height} points={pts.map((p) => ({ x: p.x, y: p.y, hollow: p.hollow, color: c.cat[0] }))} curves={[{ name: 'Prediction', x, y: Float64Array.from(field.subarray(0, n)), color: c.ink, width: 2.4 }]} label={label} legend={false} />;
   }
   return <FieldPlot domain={info.domain} field={field} G={60} K={info.classes} points={pts} aspect={0.8} label={label} />;

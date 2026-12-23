@@ -88,6 +88,8 @@ class Binned {
 
 export const N_EVAL = 800;
 export const N_PATH = 260;
+/** Codes drawn per held-out point to estimate the reconstruction term of a variational autoencoder. */
+const CODES = 8;
 const FIELD = 17;
 const { x0, x1, y0, y1 } = PLANE;
 
@@ -233,11 +235,14 @@ export class GenTask implements LoopTask {
     if (m instanceof Vae) {
       const d = m.cfg.latent;
       const q = m.encode(H);
-      const dec = m.decode(q.mean);
       const { sigmaX } = m.cfg;
       let recon = 0;
-      // Reconstruction at the posterior mean plus the closed-form KL, both on held-out points.
-      for (let i = 0; i < dec.length; i++) recon += (((dec[i] - H[i]) ** 2) / (2 * sigmaX * sigmaX) + Math.log(sigmaX) + 0.5 * Math.log(2 * Math.PI)) / N_EVAL;
+      // The expectation over q(z|x), averaged over a few codes per held-out point, and the closed-form KL.
+      const r = new RNG('vae codes');
+      for (let k = 0; k < CODES; k++) {
+        const dec = m.decode(q.mean.map((v, i) => v + q.sd[i] * r.normal()));
+        for (let i = 0; i < dec.length; i++) recon += (((dec[i] - H[i]) ** 2) / (2 * sigmaX * sigmaX) + Math.log(sigmaX) + 0.5 * Math.log(2 * Math.PI)) / (N_EVAL * CODES);
+      }
       const active = new Array<number>(d).fill(0);
       for (let i = 0; i < q.mean.length; i++) active[i % d] += (0.5 * (q.mean[i] ** 2 + q.sd[i] ** 2 - 1) - Math.log(q.sd[i])) / N_EVAL;
       const lines = d === 1 ? [m.decode(Float64Array.from({ length: 300 }, (_, i) => -2.6 + (5.2 * i) / 299))] : gridLines(2.4, 13, 60).map((p) => m.decode(p));

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLoop, type Loop } from '../../lib/loop';
 import { REPR_DATA, defaultReprData, type ReprDataConfig, type ReprDataKind } from '../../repr/data';
-import { BUDGET, defaultTsne, defaultUmap, encoderFor, type EncoderConfig, type EncoderKind, type Method } from '../../repr/config';
+import { BUDGET, defaultTsne, defaultUmap, encoderFor, maxPerplexity, type EncoderConfig, type EncoderKind, type Method } from '../../repr/config';
 import type { LayerRun, LayerSnap, MapRun, MapSnap } from '../../repr/task';
 import { Check, Group, Lab, Level, Segmented, Select, Slider } from '../../ui/controls';
 import { METHODS, METHOD_ORDER } from './about';
@@ -30,7 +30,7 @@ export default function Representation() {
   const run = useMemo<MapRun>(() => {
     const learned = method === 'autoencoder' || method === 'contrastive';
     // Settings of the methods that are not running are left at their defaults, so changing them never restarts anything.
-    return { mode: 'map', data, method, tsne: method === 'tsne' ? tsne : defaultTsne, umap: method === 'umap' ? umap : defaultUmap, encoder: learned ? enc[method] : enc.contrastive, draw: learned ? draw : 'pca', budget: BUDGET[method], base };
+    return { mode: 'map', data, method, tsne: method === 'tsne' ? { ...tsne, perplexity: Math.min(tsne.perplexity, maxPerplexity(data.n)) } : defaultTsne, umap: method === 'umap' ? umap : defaultUmap, encoder: learned ? enc[method] : enc.contrastive, draw: learned ? draw : 'pca', budget: BUDGET[method], base };
   }, [data, method, tsne, umap, enc, draw]);
   const layers = useMemo<LayerRun>(() => ({ mode: 'layers', data: { ...data, n: Math.min(data.n, 400) }, encoder: enc[net], checkpoints: [0, 30, 150, 600], budget: 600, base }), [data, enc, net]);
 
@@ -43,7 +43,7 @@ export default function Representation() {
     <>
       <Group title="Data">
         <Select<ReprDataKind> label="Data" hideLabel value={data.kind} options={REPR_DATA.map((q) => ({ value: q.kind, label: q.label }))} onChange={(k) => setData({ ...data, kind: k })} />
-        <p className="small muted">{about.about}{data.kind === 'clusters' && ' Each cluster is wider than the one before, and A and B are the closest pair.'}</p>
+        <p className="small muted">{about.about}{data.kind === 'clusters' && ' Each cluster is wider than the one before, and B was moved closer to A.'}</p>
         {data.kind === 'clusters' && <Slider label="Clusters" value={data.clusters} min={2} max={6} int onChange={(clusters) => setData({ ...data, clusters })} />}
         {gaussian && <Slider label="Dimensions" value={data.dims} min={3} max={100} int log onChange={(dims) => setData({ ...data, dims })} />}
         <Slider label="Points shown" value={data.n} min={100} max={1000} step={50} onChange={(n) => setData({ ...data, n })} hint={tab === 'layers' ? 'This view uses at most 400.' : undefined} />
@@ -53,7 +53,7 @@ export default function Representation() {
         <Group title="Method">
           <Select<Method> label="Method" hideLabel value={method} options={METHOD_ORDER.map((m) => ({ value: m, label: METHODS[m].label }))} onChange={setMethod} />
           {method === 'tsne' && <>
-            <Slider label="Perplexity" value={tsne.perplexity} min={2} max={150} int log onChange={(perplexity) => setTsne({ ...tsne, perplexity })} hint="Roughly how many neighbours each point tries to keep." />
+            <Slider label="Perplexity" value={Math.min(tsne.perplexity, maxPerplexity(data.n))} min={2} max={Math.min(150, maxPerplexity(data.n))} int log onChange={(perplexity) => setTsne({ ...tsne, perplexity })} hint={`Roughly how many neighbours each point tries to keep.${maxPerplexity(data.n) < 150 ? ` ${data.n} points allow at most ${maxPerplexity(data.n)}.` : ''}`} />
             <Segmented showLabel label="Starting positions" value={tsne.init} onChange={(init) => setTsne({ ...tsne, init })} options={[{ value: 'pca', label: 'PCA' }, { value: 'random', label: 'Random' }]} />
             {tsne.init === 'random' ? <Slider label="Seed" value={tsne.seed} min={0} max={99} int onChange={(seed) => setTsne({ ...tsne, seed })} /> : <p className="small muted">With a PCA start there is no randomness left, so there is no seed.</p>}
             <Level from="advanced">
