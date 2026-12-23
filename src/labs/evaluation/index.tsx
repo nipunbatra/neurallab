@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { calibration, histogram, prCurve, rocCurve } from '../../engine/metrics';
-import { atThreshold, intervalCoverage, outcomes, regions, riskCoverage, subgroups, type Outcome } from '../../eval/analysis';
+import { atThreshold, intervalCoverage, outcomes, regions, riskCoverage, subgroups } from '../../eval/analysis';
 import { defaultConfig, domainOf, inputDomain, type SplitReport } from '../../nn/session';
 import { architecture, datasetLabel, testLooks, usePlayground } from '../../store/playground';
 import { Histogram, LineChart } from '../../ui/charts';
@@ -26,12 +26,19 @@ export default function Evaluation() {
   useEffect(() => { start(); }, []);
   const epoch = snap?.epoch ?? 0;
   const busy = useRef(false);
-  // While training runs, refresh as fast as the worker answers; otherwise once per epoch shown.
+  const behind = useRef(false);
+  const [again, setAgain] = useState(0);
+  // While training runs, refresh as fast as the worker answers. A snapshot that arrives meanwhile is caught up with afterwards.
   useEffect(() => {
-    if (!info || !snap || busy.current) return;
+    if (!info || !snap) { setReps([null, null, null]); return; }
+    if (busy.current) { behind.current = true; return; }
     busy.current = true;
-    void Promise.all([report(0), report(1), testOpen ? report(2) : Promise.resolve(null)]).then((r) => { setReps(r); busy.current = false; });
-  }, [info, snap, testOpen]);
+    void Promise.all([report(0), report(1), testOpen ? report(2) : Promise.resolve(null)]).then((r) => {
+      setReps(r.map((q) => q ?? null));
+      busy.current = false;
+      if (behind.current) { behind.current = false; setAgain((n) => n + 1); }
+    });
+  }, [info, snap, testOpen, again]);
   useEffect(() => { if (split === 2 && !testOpen) setSplit(1); }, [testOpen]);
   useEffect(() => { setCell(null); setPicked(null); setBy(info?.task === 'classification' ? 'class' : 'x0'); }, [info]);
 
@@ -39,7 +46,9 @@ export default function Evaluation() {
   const cls = info?.task === 'classification';
   const K = info?.classes ?? 0;
   const ds = info?.dataset;
-  const o = useMemo(() => (r && (cls ? !!r.P : !!r.pred) && r.idx.length ? outcomes(r, K) : []), [r, cls, K]);
+  const o = useMemo(() => (r && (cls ? !!r.P : !!r.pred) && r.idx.length ? outcomes(r, K, threshold) : []), [r, cls, K, threshold]);
+  // Confidence in the likelier class, for the panels that ask how well probabilities rank and calibrate.
+  const likelier = useMemo(() => (r?.P && r.idx.length ? outcomes(r, K) : []), [r, K]);
   const ready = !!info && !!r && !!ds && o.length > 0 && (!cls || !!r.classification) && r.idx[r.idx.length - 1] < ds.n;
   const seal = !testOpen;
 
@@ -62,11 +71,11 @@ export default function Evaluation() {
           {split !== 1 && <p className="small muted">Choose the threshold on validation data, then read the result here.</p>}
         </Group>}
       </>}>
-      <RunBar running={running} onToggle={toggle} onReset={() => configure(config, { clear: false })} onStep={() => send({ type: 'stepEpoch' })} stepLabel="Train one epoch" engine={engine}
+      <RunBar running={running} disabled={!info} onToggle={toggle} onReset={() => configure(config, { clear: false })} onStep={() => send({ type: 'stepEpoch' })} stepLabel="Train one epoch" engine={engine}
         stats={[{ label: 'Epoch', value: int(epoch) }, { label: 'Judged on', value: `${SPLITS[split]}, ${r ? int(r.idx.length) : 0}` }]} />
       {error && <Note kind="bad">{error}</Note>}
       {epoch === 0 && <Note>This network has not been trained yet, so these are the scores of random weights. Press Train.</Note>}
-      {!ready ? <Panel><p className="muted">{r && r.idx.length === 0 ? 'This split has no examples. Raise its share in the playground’s data settings.' : 'Scoring the model…'}</p></Panel>
+      {!ready ? <Panel><p className="muted">{r && r.idx.length === 0 ? 'This split has no examples. Raise its share in the playground’s data settings.' : info || !error ? 'Scoring the model…' : 'Correct the settings in the playground to see scores.'}</p></Panel>
         : cls ? classification() : regression()}
     </Lab>
   );
@@ -86,7 +95,7 @@ export default function Evaluation() {
     const overall = o.reduce((s, q) => s + q.err, 0) / o.length;
     const max = Math.max(...groups.map((g) => g.hi), overall) * 1.05 || 1;
     return (
-      <Panel title={cls ? 'Error by subgroup' : 'Absolute error by subgroup'} w={6} actions={<Select label="Group by" hideLabel value={names.some((n) => n.value === by) ? by : names[0].value} onChange={setBy} options={names} />} note={`Overall ${cls ? pct(overall) : fmt(overall)}. Lines are 95% intervals, wide where a group is small.`}>
+      <Panel title={cls ? 'Error by subgroup' : 'Absolute error by subgroup'} w={6} actions={<Select label="Group by" hideLabel value={names.some((n) => n.value === by) ? by : names[0].value} onChange={setBy} options={names} />} note={`Overall ${cls ? pct(overall) : fmt(overall)}${cls && K === 2 ? ` at threshold ${threshold.toFixed(2)}` : ''}. Lines are 95% intervals, wide where a group is small.`}>
         <div className="sub-rows">
           {groups.map((g) => (
             <div key={g.name} className="sub-row">
@@ -109,17 +118,16 @@ export default function Evaluation() {
     const flat = M.flat();
     const rowSum = M.map((q) => q.reduce((a, b) => a + b, 0));
     const share = flat.map((v, i) => v / Math.max(1, rowSum[Math.floor(i / K)]));
-    const pred = (q: Outcome, i: number) => (K === 2 ? (r!.P![2 * i + 1] >= threshold ? 1 : 0) : q.pred);
-    const list = o.map((q, i) => ({ ...q, i, pred: pred(q, i) })).filter((q) => (cell ? q.y === cell[0] && q.pred === cell[1] : q.pred !== q.y)).sort((a, b) => r!.P![b.i * K + b.pred] - r!.P![a.i * K + a.pred]);
+    const list = o.map((q, i) => ({ ...q, i })).filter((q) => (cell ? q.y === cell[0] && q.pred === cell[1] : q.pred !== q.y)).sort((a, b) => b.conf - a.conf);
     const roc = rocCurve(r!.y, r!.P!, K, pos);
     const pr = prCurve(r!.y, r!.P!, K, pos);
     const prev = Array.from(r!.y).filter((v) => v === pos).length / r!.y.length;
     const cal = calibration(r!.y, r!.P!, K, 10);
     const D = info!.domain;
-    const pts: PlotPoint[] = o.map((q, i) => ({ x: ds!.X[q.row * ds!.d], y: ds!.X[q.row * ds!.d + 1], k: q.y, faded: pred(q, i) === q.y && picked !== q.row, ring: picked === q.row ? c.ink : pred(q, i) !== q.y ? c.bad : undefined }));
+    const pts: PlotPoint[] = o.map((q) => ({ x: ds!.X[q.row * ds!.d], y: ds!.X[q.row * ds!.d + 1], k: q.y, faded: q.pred === q.y && picked !== q.row, ring: picked === q.row ? c.ink : q.pred !== q.y ? c.bad : undefined }));
     const reg = regions(ds!, o, D, 8);
-    const rc = riskCoverage(o, (q) => q.conf);
-    const probs = histogram(o.map((q) => q.conf), 20, 1 / K, 1);
+    const rc = riskCoverage(likelier, (q) => q.conf);
+    const probs = histogram(likelier.map((q) => q.conf), 20, 1 / K, 1);
     return <>
       <Panel title="Scores" w={6} note={K === 2 ? 'At a threshold of 0.5. Macro scores average the classes equally.' : 'Macro scores average the classes equally.'}>
         {splitTable([
@@ -138,7 +146,7 @@ export default function Evaluation() {
         })}</tbody></table></div>
       </Panel>
       <Panel title="Where the mistakes are" w={7} note={`${plural(list.length, cell ? 'example' : 'mistake')}. Ringed points are misclassified.`}>
-        <FieldPlot domain={D} field={snap?.field} G={snap?.fieldSize} K={K} points={pts} boundary xName={ds!.names[0]} yName={ds!.names[1]} label="Predictions with misclassified examples ringed" onPointer={(e) => { if (e.type === 'down') setPicked(e.hit >= 0 ? o[e.hit].row : null); }} tooltip={(i) => <><b>{names[o[i].y]}</b><br />predicted {names[pred(o[i], i)]}, confidence {pct(o[i].conf)}</>} />
+        <FieldPlot domain={D} field={snap?.field} G={snap?.fieldSize} K={K} points={pts} boundary threshold={K === 2 ? threshold : undefined} xName={ds!.names[0]} yName={ds!.names[1]} label="Predictions with misclassified examples ringed" onPointer={(e) => { if (e.type === 'down') setPicked(e.hit >= 0 ? o[e.hit].row : null); }} tooltip={(i) => <><b>{names[o[i].y]}</b><br />predicted {names[o[i].pred]}, confidence {pct(o[i].conf)}</>} />
         {ds!.d > 2 && <p className="small muted">The background is a slice with every other input at its training mean, so a point can look correct here and still be wrong.</p>}
       </Panel>
       <Panel title={cell ? `${names[cell[0]]} predicted as ${names[cell[1]]}` : 'Most confident mistakes'} w={5} note="Click a row to find the point on the map.">
@@ -155,14 +163,14 @@ export default function Evaluation() {
       </Panel>
       <Panel title="Calibration" w={6} note="When the model says 80%, is it right 80% of the time? Points under the diagonal are overconfident.">
         <LineChart height={250} xLabel="Average confidence" yLabel="Accuracy" xDomain={[0, 1]} yDomain={[0, 1.02]} title={`Expected calibration error ${pct(cal.ece)}`} series={[{ name: 'Model', color: c.cat[4], x: cal.bins.filter((b) => b.count).map((b) => b.confidence), y: cal.bins.filter((b) => b.count).map((b) => b.accuracy), points: true }, { name: 'Perfect', color: c.ink3, x: [0, 1], y: [0, 1], dash: true }]} />
-        <Histogram {...probs} label="Confidence of each prediction" height={80} />
+        <Histogram {...probs} label="Confidence in the likelier class" height={80} />
       </Panel>
       {breakdown()}
-      <Panel title="Error rate by region" w={6} note="Each tile averages the examples that fall in it. Empty tiles have none.">
+      <Panel title="Error rate by region" w={6} note={`Each tile averages the examples that fall in it${K === 2 ? `, at threshold ${threshold.toFixed(2)}` : ''}. Empty tiles have none.`}>
         <Heatmap data={reg.mean} rows={8} cols={8} kind="sequential" min={0} max={1} maxCell={44} label="Error rate over the input space" format={(v) => (Number.isFinite(v) ? pct(v, 0) : 'no examples')} rowName={(i) => `${ds!.names[1]} near ${fmt(D.y1 - ((i + 0.5) / 8) * (D.y1 - D.y0), 2)}`} colName={(j) => `${ds!.names[0]} near ${fmt(D.x0 + ((j + 0.5) / 8) * (D.x1 - D.x0), 2)}`} />
         <ScaleKey kind="sequential" lo="0% wrong" hi="100% wrong" />
       </Panel>
-      <Level from="advanced"><Panel title="Can it tell when it is unsure?" w={6} note="Answer only the most confident predictions and see how the error falls. A flat line means confidence carries no information.">
+      <Level from="advanced"><Panel title="Can it tell when it is unsure?" w={6} note="Answer with the likelier class, only when most confident, and see how the error falls. A flat line means confidence carries no information.">
         <LineChart height={250} xLabel="Share of examples answered" yLabel="Error rate" format={(v) => pct(v)} title={`Average along the curve ${pct(rc.area)}`} series={[{ name: 'Model', color: c.cat[4], x: rc.coverage, y: rc.risk }]} refs={[{ axis: 'y', at: 1 - rep.accuracy, label: 'answering everything' }]} />
       </Panel></Level>
     </>;
@@ -178,7 +186,7 @@ export default function Evaluation() {
     const lo = Math.min(...all), hi = Math.max(...all), m = (hi - lo || 1) * 0.06;
     const box = { x0: lo - m, x1: hi + m, y0: lo - m, y1: hi + m };
     const G = snap?.fieldSize ?? 0;
-    const xs = Array.from({ length: G }, (_, i) => D.x0 + ((i + 0.5) / G) * (D.x1 - D.x0));
+    const xs = Array.from({ length: G }, (_, i) => D.x0 + (i / (G - 1)) * (D.x1 - D.x0));
     const F = snap?.field;
     const sd = r!.sd;
     const cov = sd ? intervalCoverage(y, p, sd) : null;

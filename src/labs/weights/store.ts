@@ -95,7 +95,7 @@ export async function addPlayground(): Promise<Entry> {
   const p = usePlayground.getState();
   p.start();
   const t = await p.getState();
-  return useWeights.getState().add({ name: `Playground, epoch ${t.epoch}`, note: 'Current playground network', origin: 'playground', config: structuredClone(usePlayground.getState().config), state: t.model });
+  return useWeights.getState().add({ name: `Playground, epoch ${t.epoch}`, note: Object.values(p.ablated).some((u) => u.length) ? 'Current playground network, with its silenced units switched back on' : 'Current playground network', origin: 'playground', config: structuredClone(usePlayground.getState().config), state: t.model });
 }
 /** Continues any of these networks in the playground, with a fresh optimizer. */
 export function openInPlayground(e: Pick<Entry, 'config' | 'state'>): void {

@@ -209,11 +209,11 @@ export function fitGaussianNB(X: Vec, d: number, y: Vec, K: number): Classifier 
   }
   for (let k = 0; k < K; k++) for (let j = 0; j < d; j++) mean[k * d + j] /= Math.max(cnt[k], 1);
   for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) va[y[i] * d + j] += (X[i * d + j] - mean[y[i] * d + j]) ** 2;
-  // Same variance floor as scikit-learn: 1e-9 of the largest feature variance.
+  // Same variance floor as scikit-learn: 1e-9 of the largest feature variance. If every feature is constant, any positive floor will do.
   const { cov } = covariance(X, n, d);
   let vmax = 0;
   for (let j = 0; j < d; j++) vmax = Math.max(vmax, cov[j * d + j]);
-  for (let k = 0; k < K; k++) for (let j = 0; j < d; j++) va[k * d + j] = va[k * d + j] / Math.max(cnt[k], 1) + 1e-9 * vmax;
+  for (let k = 0; k < K; k++) for (let j = 0; j < d; j++) va[k * d + j] = va[k * d + j] / Math.max(cnt[k], 1) + 1e-9 * (vmax || 1);
   const prior = cnt.map((c) => c / n);
   return {
     mean, variance: va, prior, probabilistic: true, complexity: `${K * (2 * d + 1) - 1} parameters`,

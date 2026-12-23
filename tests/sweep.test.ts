@@ -64,7 +64,7 @@ describe('experiment files', () => {
   const run = toRun(cfg, runSession({ kind: 'session', config: cfg, state: true }), { group: 'g' });
   it('survives export and import, and the restored checkpoint predicts identically', () => {
     const [back] = parseExport(exportJson([run]));
-    expect(back).toEqual(JSON.parse(JSON.stringify(run)));
+    expect(back).toEqual(run);
     const s = new Session(back.config);
     s.trainer.setState(back.checkpoints[0].state);
     expect(s.evaluate(1).loss).toBe(run.final.val);

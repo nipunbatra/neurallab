@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { DATASETS } from '../data/tabular';
 import { analyzeGraph, LAYERS, type GraphSpec } from '../nn/layers';
-import { defaultConfig, type HistoryPoint, type LabConfig, type SessionInfo, type Snapshot, type SplitReport } from '../nn/session';
+import { defaultConfig, type Capture, type HistoryPoint, type Interventions, type LabConfig, type SessionInfo, type Snapshot, type SplitReport } from '../nn/session';
 import type { TrainConfig, TrainerState } from '../nn/trainer';
 import type { PlayRequest } from '../workers/playground.worker';
 import { newId, useExperiments, type Checkpoint, type Run } from './experiments';
@@ -29,7 +29,7 @@ interface PlayState {
   ablated: Record<string, number[]>;
   checkpoints: Checkpoint[];
   start(): void;
-  configure(c: LabConfig, keep?: { state?: TrainerState; play?: boolean; clear?: boolean }): void;
+  configure(c: LabConfig, keep?: { state?: TrainerState; history?: HistoryPoint[]; play?: boolean; clear?: boolean } & Partial<Interventions>): void;
   patch(f: (c: LabConfig) => LabConfig): void;
   setTrain(p: Partial<TrainConfig>): void;
   send(m: PlayRequest): void;
@@ -48,21 +48,30 @@ interface PlayState {
 
 let worker: Worker | null = null;
 let rpc = 0;
+/** Counts configurations, so replies about an earlier one can be told apart. */
+let version = 0;
 const waiting = new Map<number, (v: never) => void>();
 
 export const usePlayground = create<PlayState>()((set, get) => {
-  const ask = <T,>(m: { type: 'state' } | { type: 'report'; split: 0 | 1 | 2 }): Promise<T> =>
+  const ask = <T,>(m: { type: 'state' } | { type: 'capture' } | { type: 'report'; split: 0 | 1 | 2 }): Promise<T> =>
     new Promise((resolve) => {
       const id = ++rpc;
       waiting.set(id, resolve as (v: never) => void);
       get().send({ ...m, rpc: id } as PlayRequest);
     });
 
+  const capture = async (): Promise<Capture> => {
+    const c = await ask<Capture | undefined>({ type: 'capture' });
+    if (!c) throw new Error('There is no network to save. Correct the settings first.');
+    return c;
+  };
+
   const ensure = (): Worker => {
     if (worker) return worker;
     worker = new Worker(new URL('../workers/playground.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (e) => {
       const m = e.data;
+      if (m.version !== version && m.type !== 'rpc') return;
       if (m.type === 'info') set({ info: m.info, engine: m.engine, error: null });
       else if (m.type === 'extended') set((s) => ({ config: { ...s.config, train: { ...s.config.train, epochs: m.epochs } } }));
       else if (m.type === 'snapshot') {
@@ -76,7 +85,7 @@ export const usePlayground = create<PlayState>()((set, get) => {
       } else if (m.type === 'rpc') {
         waiting.get(m.rpc)?.(m.value as never);
         waiting.delete(m.rpc);
-      } else if (m.type === 'error') set({ error: m.message, running: false });
+      } else if (m.type === 'error') set({ error: m.message, running: false, ...(m.empty ? { info: null, snap: null, history: [] } : {}) });
     };
     worker.onerror = (e) => set({ error: e.message || 'The training worker stopped unexpectedly.', running: false });
     return worker;
@@ -91,11 +100,15 @@ export const usePlayground = create<PlayState>()((set, get) => {
     configure(config, keep = {}) {
       const s = get();
       const clear = keep.clear !== false;
+      const frozen = keep.frozen ?? (clear ? [] : s.frozen);
+      const ablated = keep.ablated ?? (clear ? {} : s.ablated);
       set({
         config, error: null, running: !!keep.play, history: [], testOpen: false, testOpenedAt: null,
-        ...(clear ? { frozen: [], ablated: {}, checkpoints: [], selection: null } : {}),
+        frozen, ablated, ...(clear ? { selection: null } : {}),
+        // Weights saved for other data, or for another network, no longer fit.
+        ...(clear || made(config) !== made(s.config) ? { checkpoints: [] } : {}),
       });
-      ensure().postMessage({ type: 'configure', config, state: keep.state, play: keep.play, frozen: clear ? [] : s.frozen, ablated: clear ? {} : s.ablated } satisfies PlayRequest);
+      ensure().postMessage({ type: 'configure', version: ++version, config, state: keep.state, history: keep.history, play: keep.play, frozen, ablated } satisfies PlayRequest);
     },
     patch(f) {
       const s = get();
@@ -112,6 +125,7 @@ export const usePlayground = create<PlayState>()((set, get) => {
     send(m) { ensure().postMessage(m); },
     toggle() {
       const s = get();
+      if (!s.info) return;
       s.send({ type: s.running ? 'pause' : 'play' });
       set({ running: !s.running });
     },
@@ -127,7 +141,7 @@ export const usePlayground = create<PlayState>()((set, get) => {
     },
     openTest() {
       set((s) => {
-        const key = JSON.stringify(s.config.data);
+        const key = testKey(s.config);
         const { data: _, ...model } = s.config;
         const looks = new Set([...(s.testLooks[key] ?? []), JSON.stringify(model)]);
         return { testOpen: true, testOpenedAt: s.testOpenedAt ?? s.snap?.epoch ?? 0, testLooks: { ...s.testLooks, [key]: [...looks] } };
@@ -137,31 +151,27 @@ export const usePlayground = create<PlayState>()((set, get) => {
     report: (split) => ask<SplitReport>({ type: 'report', split }),
     getState: () => ask<TrainerState>({ type: 'state' }),
     async checkpoint() {
-      const state = await get().getState();
-      const s = get();
-      const c: Checkpoint = { id: newId(), name: `Epoch ${state.epoch}`, epoch: state.epoch, val: s.snap?.now.val ?? NaN, state };
-      set({ checkpoints: [...s.checkpoints, c] });
+      const c = toCheckpoint(await capture());
+      set((s) => ({ checkpoints: [...s.checkpoints, c] }));
       return c;
     },
     restore(c) {
-      set({ running: false });
-      get().send({ type: 'restore', state: c.state });
+      const frozen = c.frozen ?? [], ablated = c.ablated ?? {};
+      set({ running: false, frozen, ablated });
+      get().send({ type: 'restore', state: c.state, frozen, ablated });
     },
     async saveRun(name) {
       const s = get();
-      const last = await s.checkpoint();
-      const test = s.testOpen ? await s.report(2) : null;
-      const now = get().snap!;
       const info = s.info!;
+      const now = await capture();
+      const last = toCheckpoint(now);
+      const kept = [...s.checkpoints.slice(-5), last];
+      set((q) => ({ checkpoints: [...q.checkpoints, last] }));
       const run: Run = {
         id: newId(), name: name ?? describe(s.config), createdAt: new Date().toISOString(), lab: 'playground', config: structuredClone(s.config),
         architecture: architecture(info.graph), dataset: datasetLabel(s.config), seed: s.config.seed, params: analyzeGraph(info.graph).totalParams,
-        epochs: now.epoch, steps: now.step, durationMs: now.trainMs, engine: s.engine, task: info.task, history: get().history, testOpenedAt: s.testOpenedAt, testLooks: testLooks(s),
-        final: {
-          ...now.now,
-          ...(test ? { test: test.classification?.nll ?? test.regression?.mse, testMetric: test.classification?.accuracy ?? test.regression?.rmse } : {}),
-        },
-        message: now.message, checkpoints: get().checkpoints.filter((c) => c.id === last.id || get().checkpoints.length <= 6),
+        epochs: now.epoch, steps: now.step, durationMs: now.trainMs, engine: s.engine, task: info.task, history: now.history, note: interventionNote(info.graph, now), testOpenedAt: s.testOpenedAt, testLooks: testLooks(s),
+        final: now.now, message: now.message, checkpoints: kept,
       };
       await useExperiments.getState().save(run);
       return run;
@@ -169,7 +179,21 @@ export const usePlayground = create<PlayState>()((set, get) => {
   };
 });
 
-export const testLooks = (s: Pick<PlayState, 'config' | 'testLooks'>): number => s.testLooks[JSON.stringify(s.config.data)]?.length ?? 0;
+/** What a checkpoint depends on besides its own contents: the examples, the inputs made from them, and the layers. */
+const made = (c: LabConfig): string => JSON.stringify([c.data, c.features, c.scaler, c.net, c.graph, c.loss]);
+
+const toCheckpoint = (c: Capture): Checkpoint => ({ id: newId(), name: `Epoch ${c.epoch}`, epoch: c.epoch, val: c.now.val, state: c.state, frozen: c.frozen, ablated: c.ablated });
+
+/** Imported and drawn data keep their test rows whatever the seed, so the seed does not make a new test set. */
+const testKey = (c: LabConfig): string => JSON.stringify(c.data.points ? { ...c.data, seed: 0 } : c.data);
+export const testLooks = (s: Pick<PlayState, 'config' | 'testLooks'>): number => s.testLooks[testKey(s.config)]?.length ?? 0;
+
+/** Says in words what was changed by hand, or nothing if nothing was. */
+export function interventionNote(g: GraphSpec, i: Interventions): string | undefined {
+  const name = (id: string) => (g.nodes.some((n) => n.id === id) ? id.replace(/^h(\d+)$/, 'Hidden $1') : id);
+  const off = Object.entries(i.ablated).filter(([, u]) => u.length).map(([id, u]) => `${name(id)} unit${u.length > 1 ? 's' : ''} ${u.map((k) => k + 1).join(', ')}`);
+  return [off.length && `Silenced: ${off.join('; ')}.`, i.frozen.length && `Frozen: ${i.frozen.map(name).join(', ')}.`].filter(Boolean).join(' ') || undefined;
+}
 
 export const datasetLabel = (c: LabConfig): string =>
   c.data.kind === 'custom' ? 'Your points' : c.data.kind === 'csv' ? 'Imported CSV' : DATASETS.find((d) => d.kind === c.data.kind)!.label;

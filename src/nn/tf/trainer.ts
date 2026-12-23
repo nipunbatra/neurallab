@@ -312,14 +312,14 @@ export class TfTrainer {
   }
 
   /** Loss and flat gradient for the given rows, before clipping. The caller disposes both. */
-  private gradient(rows: Int32Array, moments: Map<string, tf.Tensor>): [tf.Scalar, tf.Tensor1D] {
+  private gradient(rows: Int32Array, moments: Map<string, tf.Tensor>, training = true): [tf.Scalar, tf.Tensor1D] {
     return tf.tidy(() => {
       const idx = tf.tensor1d(rows, 'int32');
       const x = tf.gather(this.X, idx);
       const y = tf.gather(this.Y, idx);
       const w = this.weights ? tf.gather(this.weights, idx) : null;
       const keys = this.slots.map((s) => s.p.key);
-      const f = (...p: tf.Tensor[]) => this.lossOf(this.forward(x, new Map(keys.map((k, i) => [k, p[i]])), true, moments), y, w);
+      const f = (...p: tf.Tensor[]) => this.lossOf(this.forward(x, new Map(keys.map((k, i) => [k, p[i]])), training, moments), y, w);
       const { value, grads } = tf.valueAndGrads(f)([...this.unpack(this.flat).values()]);
       let g = tf.concat(grads.map((t) => tf.reshape(t, [-1]))) as tf.Tensor1D;
       if (this.cfg.l1 > 0) g = tf.add(g, tf.mul(this.cfg.l1, tf.mul(this.decay, tf.sign(this.flat))));
@@ -435,10 +435,15 @@ export class TfTrainer {
     return { loss: await this.takeLoss() };
   }
 
-  /** Gradients at the current weights for the given rows, one array per parameter. Changes nothing. */
-  async gradients(rows: Int32Array): Promise<{ loss: number; grads: Map<string, Float32Array> }> {
+  /**
+   * Gradients at the current weights for the given rows, one array per parameter. Changes nothing:
+   * looking at a gradient must not use up random numbers that training would have drawn.
+   */
+  async gradients(rows: Int32Array, training = true): Promise<{ loss: number; grads: Map<string, Float32Array> }> {
     const moments = new Map<string, tf.Tensor>();
-    const [loss, g] = this.gradient(rows, moments);
+    const random = this.noiseRng.getState();
+    const [loss, g] = this.gradient(rows, moments, training);
+    this.noiseRng.setState(random);
     const [l, flat] = [(await loss.data())[0], (await g.data()) as Float32Array];
     tf.dispose([loss, g, ...moments.values()]);
     return { loss: l, grads: new Map(this.slots.map((s) => [s.p.key, flat.slice(s.start, s.start + s.size)])) };
@@ -446,6 +451,7 @@ export class TfTrainer {
 
   /** Raw outputs [n, width] in evaluation mode. Pass a device tensor to avoid uploading the same images again. */
   async predict(X: Float32Array | tf.Tensor, chunk = 512): Promise<Float32Array> {
+    if (!(X instanceof tf.Tensor) && X.length === 0) return new Float32Array(0);
     const own = !(X instanceof tf.Tensor);
     const x = own ? tf.tensor(X as Float32Array, [X.length / sizeOf(this.data.shape), ...this.data.shape]) : (X as tf.Tensor);
     const n = x.shape[0]!;

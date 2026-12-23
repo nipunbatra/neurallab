@@ -321,8 +321,12 @@ const uncertainty: Lesson = {
       const spread = x.map((_, i) => Math.sqrt(mean(outs.map((o) => (o[2 * i] - mu[i]) ** 2))));
       let lo = Infinity, hi = -Infinity;
       for (let i = 0; i < ds.n; i++) if (ds.split[i] === TRAIN) { lo = Math.min(lo, ds.X[i]); hi = Math.max(hi, ds.X[i]); }
-      let inside = 0, n = 0;
-      for (let i = 0; i < ds.n; i++) if (ds.split[i] === VAL) { const j = Math.max(0, Math.min(G - 1, Math.floor(((ds.X[i] - dom.x0) / (dom.x1 - dom.x0)) * G))); n++; if (Math.abs(ds.y[i] - mu[j]) < 1.96 * noise[j]) inside++; }
+      // Coverage is counted at the new points themselves, not at the nearest place on the drawn curve.
+      const { X: Xv, y: yv } = base.split(1);
+      const n = yv.length;
+      const at = got.map((q) => { base.trainer.setState(q.state!); return base.trainer.predict(Xv); });
+      let inside = 0;
+      for (let i = 0; i < n; i++) if (Math.abs(yv[i] - mean(at.map((o) => o[2 * i]))) < 1.96 * Math.sqrt(mean(at.map((o) => Math.exp(o[2 * i + 1]))))) inside++;
       const zone = (f: (v: number) => boolean, v: number[]) => mean(v.filter((_, i) => f(x[i])));
       const within = (v: number) => v >= lo && v <= hi;
       return { x, mu, noise, spread, cover: inside / n, n, lo, hi, in: { noise: zone(within, noise), spread: zone(within, spread) }, out: { noise: zone((v) => !within(v), noise), spread: zone((v) => !within(v), spread) } };

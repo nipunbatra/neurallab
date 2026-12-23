@@ -137,6 +137,8 @@ export interface FieldPlotProps {
   yName?: string;
   hard?: boolean;
   boundary?: boolean;
+  /** Two classes only: the probability of class 1 at which the boundary is drawn. */
+  threshold?: number;
   aspect?: number;
   radius?: number;
   label: string;
@@ -186,7 +188,7 @@ export function FieldPlot(p: FieldPlotProps) {
             ctx.lineTo(L + ((s[i + 2] + 0.5) / G) * w, ((s[i + 3] + 0.5) / G) * h);
           }
         };
-        if (K === 2) trace((a, b) => f[(a * G + b) * 2 + 1] - 0.5);
+        if (K === 2) trace((a, b) => f[(a * G + b) * 2 + 1] - (p.threshold ?? 0.5));
         else for (let k = 0; k < K; k++) trace((a, b) => {
           const o = (a * G + b) * K;
           let m = -Infinity;
@@ -230,7 +232,7 @@ export function FieldPlot(p: FieldPlotProps) {
       ctx.textAlign = 'center';
       for (const v of ticks(D.x0, D.x1, 6)) if (sx(v) > L + 8 && sx(v) < W - 8) ctx.fillText(tickLabel(v), sx(v), h + 11);
     }
-  }, [p.field, p.G, p.K, p.points, p.hard, p.boundary, D.x0, D.x1, D.y0, D.y1, c, hit, p.overlayKey, ax, r]);
+  }, [p.field, p.G, p.K, p.points, p.hard, p.boundary, p.threshold, D.x0, D.x1, D.y0, D.y1, c, hit, p.overlayKey, ax, r]);
 
   const locate = (e: RPE) => {
     const b = ref.current!.getBoundingClientRect();

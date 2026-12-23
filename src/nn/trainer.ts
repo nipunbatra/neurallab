@@ -198,6 +198,8 @@ export class Trainer {
     };
   }
   setState(s: TrainerState): void {
+    if (s.order.length !== this.data.n || s.cursor < 0 || s.cursor >= this.data.n)
+      throw new Error(`This checkpoint was made with ${s.order.length} training examples, but there are ${this.data.n} now.`);
     this.model.setState(s.model);
     this.opt.setState(s.optimizer);
     this.epoch = s.epoch;

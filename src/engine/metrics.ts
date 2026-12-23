@@ -87,9 +87,13 @@ function ranked(y: ArrayLike<number>, P: ArrayLike<number>, K: number, k: number
   return s;
 }
 
-/** ROC for class k against the rest. Tied scores move together, as they should. */
+/** A diverged model has no ranking, so it has no curve either. */
+const NO_CURVE = (): Curve => ({ x: [], y: [], auc: NaN });
+
+/** ROC for class k against the rest. Tied scores move together, as they should. Empty if a score is not a number. */
 export function rocCurve(y: ArrayLike<number>, P: ArrayLike<number>, K: number, k: number): Curve {
   const s = ranked(y, P, K, k);
+  if (s.some((a) => Number.isNaN(a.s))) return NO_CURVE();
   const pos = s.filter((a) => a.pos).length;
   const neg = s.length - pos;
   const xs = [0];
@@ -113,9 +117,10 @@ export function rocCurve(y: ArrayLike<number>, P: ArrayLike<number>, K: number, 
   return { x: xs, y: ys, auc: pos && neg ? auc : NaN };
 }
 
-/** Precision against recall; `auc` holds average precision. */
+/** Precision against recall; `auc` holds average precision. Empty if a score is not a number. */
 export function prCurve(y: ArrayLike<number>, P: ArrayLike<number>, K: number, k: number): Curve {
   const s = ranked(y, P, K, k);
+  if (s.some((a) => Number.isNaN(a.s))) return NO_CURVE();
   const pos = s.filter((a) => a.pos).length;
   const xs = [0];
   const ys = [1];
@@ -150,6 +155,7 @@ export function calibration(y: ArrayLike<number>, P: ArrayLike<number>, K: numbe
   for (let i = 0; i < y.length; i++) {
     const a = argmaxRow(P, i, K);
     const c = P[i * K + a];
+    if (Number.isNaN(c)) return { bins: b.map((q) => ({ ...q, confidence: 0, accuracy: 0, count: 0 })), ece: NaN };
     const q = b[Math.min(bins - 1, Math.floor(c * bins))];
     q.count++;
     q.confidence += c;

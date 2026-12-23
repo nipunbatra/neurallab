@@ -214,6 +214,20 @@ export function graphFor(cfg: LabConfig, inputDim: number, outDim: number): Grap
   return buildMlp({ inputDim, outputDim: outDim, ...cfg.net });
 }
 
+/** Units silenced and layers held fixed by hand. They are part of what a network computes, so they are saved with it. */
+export interface Interventions { frozen: string[]; ablated: Record<string, number[]> }
+
+/** Everything about one moment of training, taken together so that no two parts can disagree. */
+export interface Capture extends Interventions {
+  state: TrainerState;
+  now: Snapshot['now'];
+  history: HistoryPoint[];
+  epoch: number;
+  step: number;
+  trainMs: number;
+  message: string | null;
+}
+
 export class Session {
   cfg: LabConfig;
   prep: Prepared;
@@ -296,8 +310,49 @@ export class Session {
     this.record(NaN, NaN);
   }
 
+  /** Early stopping measures patience from here on. */
+  private startWatching(): void {
+    const t = this.trainer;
+    this.best = { val: this.evaluate(1).loss, epoch: t.epoch, state: this.cfg.train.earlyStopping ? t.getState() : null };
+    if (!Number.isFinite(this.best.val)) this.best = { val: Infinity, epoch: t.epoch, state: null };
+  }
+
+  /** Drops curve points that lie ahead of the current weights, which happens after going back to earlier ones. */
+  private rewind(): void {
+    while (this.history.length && this.history[this.history.length - 1].step > this.trainer.step) this.history.pop();
+    this.sent = Math.min(this.sent, this.history.length);
+  }
+
+  /** Continues from saved weights, optimizer memory and random state. */
+  restore(state: TrainerState, o: Partial<Interventions> & { history?: HistoryPoint[] } = {}): void {
+    this.trainer.setState(state);
+    if (o.ablated) this.ablated = Object.fromEntries(Object.entries(o.ablated).map(([k, u]) => [k, new Set(u)]));
+    if (o.frozen) {
+      for (const f of this.frozen) this.trainer.model.setFrozen(f, false);
+      this.frozen = new Set(o.frozen.filter((f) => this.trainer.model.info.nodes[f]));
+      for (const f of this.frozen) this.trainer.model.setFrozen(f, true);
+    }
+    if (o.history?.length) { this.history = o.history.slice(); this.sent = 0; }
+    this.rewind();
+    this.done = false;
+    this.message = null;
+    this.batchLoss = this.gradNorm = NaN;
+    if (this.history[this.history.length - 1]?.step !== state.step) this.record(NaN, NaN);
+    this.startWatching();
+  }
+
+  capture(): Capture {
+    const t = this.trainer;
+    return {
+      state: t.getState(), now: this.scores(), history: this.history.slice(), epoch: t.epoch, step: t.step, trainMs: this.trainMs, message: this.message,
+      frozen: [...this.frozen], ablated: Object.fromEntries(Object.entries(this.ablated).filter(([, u]) => u.size).map(([k, u]) => [k, [...u]])),
+    };
+  }
+
   setTrain(t: TrainConfig): void {
+    const watch = t.earlyStopping && !this.cfg.train.earlyStopping;
     this.cfg = { ...this.cfg, train: t };
+    if (watch) this.startWatching();
     this.trainer.cfg = t;
     this.done = false;
   }
@@ -358,6 +413,7 @@ export class Session {
   }
 
   stepBatch(): void {
+    this.rewind();
     const t0 = performance.now();
     const r = this.trainer.stepBatch();
     this.trainMs += performance.now() - t0;
@@ -368,6 +424,7 @@ export class Session {
 
   /** Trains to the end of the current epoch, then records one point on the curves. */
   stepEpoch(): void {
+    this.rewind();
     const t0 = performance.now();
     const r = this.trainer.stepEpoch();
     this.trainMs += performance.now() - t0;
@@ -530,19 +587,24 @@ export class Session {
     };
   }
 
+  /** Scores of the current weights, with the test set only while it is open. */
+  private scores(): Snapshot['now'] {
+    const a = this.evaluate(0);
+    const b = this.evaluate(1);
+    const c = this.testOpen ? this.evaluate(2) : null;
+    return { train: a.loss, val: b.loss, trainMetric: a.metric, valMetric: b.metric, ...(c ? { test: c.loss, testMetric: c.metric } : {}) };
+  }
+
   snapshot(full: boolean, fieldSize = 44): Snapshot {
     const t = this.trainer;
     const m = this.measure();
     const start = this.sent;
     this.sent = this.history.length;
-    const a = this.evaluate(0);
-    const b = this.evaluate(1);
-    const c = this.testOpen ? this.evaluate(2) : null;
     const size = this.info.task === 'regression' ? 240 : fieldSize;
     return {
       epoch: t.epoch, step: t.step, lr: t.lr, batchLoss: this.batchLoss, gradNorm: this.gradNorm, trainMs: this.trainMs,
       history: this.history.slice(full ? 0 : start), historyStart: full ? 0 : start,
-      now: { train: a.loss, val: b.loss, trainMetric: a.metric, valMetric: b.metric, ...(c ? { test: c.loss, testMetric: c.metric } : {}) },
+      now: this.scores(),
       field: this.outputField(size), fieldSize: size,
       ...m, unitSize: this.unitSize,
       params: [...t.model.params.values()].map((p) => ({

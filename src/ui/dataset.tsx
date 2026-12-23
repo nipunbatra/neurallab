@@ -55,7 +55,7 @@ export function DataControls({ value: d, onChange, tasks = ['classification', 'r
         {task === 'classification' && <Slider label="Flipped training labels" value={d.labelNoise} min={0} max={0.5} step={0.01} onChange={(labelNoise) => set({ labelNoise })} />}
       </>}
       {extra}
-      <Slider label="Data seed" value={d.seed} min={0} max={999} int onChange={(seed) => set({ seed })} />
+      <Slider label="Data seed" value={d.seed} min={0} max={999} int onChange={(seed) => set({ seed })} hint={own ? 'Divides the rows between training and validation. The test rows stay the same.' : undefined} />
     </>
   );
 }

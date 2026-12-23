@@ -1,7 +1,8 @@
 import { useEffect, useState, Suspense, lazy } from 'react';
-import { decode, diff, encode, merge } from '../../lib/share';
+import { decode, diff, encode } from '../../lib/share';
 import { useRoute } from '../../lib/router';
 import { defaultConfig, type LabConfig } from '../../nn/session';
+import { checkConfig } from '../../nn/validate';
 import { usePlayground } from '../../store/playground';
 import { Button, Level, Modal, Segmented, Stats, download, toast } from '../../ui/controls';
 import { duration, fmt, int } from '../../ui/format';
@@ -33,7 +34,7 @@ export default function Playground() {
       if (!lesson) s.start();
       return;
     }
-    decode(shared).then((d) => s.configure(merge(defaultConfig, d))).catch(() => {
+    decode(shared).then((d) => s.configure(checkConfig(d))).catch(() => {
       toast('That link is damaged, so the default experiment was loaded.');
       s.start();
     });
@@ -69,7 +70,7 @@ export default function Playground() {
       <h1 className="sr">Playground</h1>
       {lesson && <Suspense fallback={null}><LessonStrip id={lesson} /></Suspense>}
       <div className="transport" role="toolbar" aria-label="Training controls">
-        <Button variant="primary" icon={s.running ? 'pause' : 'play'} onClick={s.toggle} style={{ minWidth: '6.4rem' }}>{s.running ? 'Pause' : 'Train'}</Button>
+        <Button variant="primary" icon={s.running ? 'pause' : 'play'} disabled={!s.info} onClick={s.toggle} style={{ minWidth: '6.4rem' }}>{s.running ? 'Pause' : 'Train'}</Button>
         <span className="row tight">
           <Button icon="step" aria-label="Step one batch (B)" onClick={() => s.send({ type: 'stepBatch' })} />
           <Button icon="epoch" aria-label="Step one epoch (E)" onClick={() => s.send({ type: 'stepEpoch' })} />

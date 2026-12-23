@@ -92,10 +92,14 @@ export class Tensor {
     if (this.grad) this.grad.fill(0);
   }
 
-  /** Reverse-mode sweep. Gradients accumulate into every reachable `grad`. */
+  /**
+   * Reverse-mode sweep. Gradients accumulate in leaves across calls. Intermediate
+   * results start each sweep from zero, or an earlier sweep would be passed on twice.
+   */
   backward(seed?: NumArray): void {
     if (!this.requiresGrad) throw new Error('backward() called on a tensor that does not require gradients');
     const topo = topologicalOrder(this);
+    for (const t of topo) if (t.backwardFn) t.zeroGrad();
     const g = this.ensureGrad();
     if (seed) for (let i = 0; i < g.length; i++) g[i] += seed[i];
     else {

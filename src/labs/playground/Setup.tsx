@@ -28,9 +28,8 @@ export function Setup() {
   const infoRow = DATASETS.find((q) => q.kind === d.kind);
   const dims = info?.dataset.d ?? 2;
   const draw = () => {
-    if (!info) return;
-    const ds = info.dataset;
-    if (task === 'regression' || ds.d !== 2) {
+    const ds = info?.dataset;
+    if (!ds || task === 'regression' || ds.d !== 2) {
       data({ ...defaultData, kind: 'custom', csvTask: 'classification', points: defaultPoints() });
       return;
     }
@@ -67,7 +66,7 @@ export function Setup() {
           <Slider label="Test share" value={d.testFrac} min={0} max={0.5} step={0.05} onChange={(testFrac) => data({ testFrac })} />
           <Select label="Shift applied to the test set" value={d.shift} options={SHIFTS.filter((s) => s.value !== 'prior' || task === 'classification')} onChange={(shift) => data({ shift })} />
           {d.shift !== 'none' && <Slider label="Shift strength" value={d.shiftAmount} min={0} max={1} step={0.05} onChange={(shiftAmount) => data({ shiftAmount })} />}
-          <Slider label="Data seed" value={d.seed} min={0} max={999} int onChange={(seed) => data({ seed })} />
+          <Slider label="Data seed" value={d.seed} min={0} max={999} int onChange={(seed) => data({ seed })} hint={own ? 'Divides the rows between training and validation. The test rows stay the same.' : undefined} />
         </Level>
       </Group>
 

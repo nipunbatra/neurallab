@@ -1,10 +1,11 @@
 /** Experiment records, kept in this browser's IndexedDB and exportable as portable JSON. */
 import { createStore, del, entries, set, setMany, type UseStore } from 'idb-keyval';
 import { create } from 'zustand';
-import type { HistoryPoint, LabConfig } from '../nn/session';
+import type { HistoryPoint, Interventions, LabConfig } from '../nn/session';
 import type { TrainerState } from '../nn/trainer';
+import { checkConfig, readHistory, readNumber } from '../nn/validate';
 
-export interface Checkpoint {
+export interface Checkpoint extends Partial<Interventions> {
   id: string;
   name: string;
   epoch: number;
@@ -105,7 +106,24 @@ export function parseExport(text: string): Run[] {
   }
   if (j?.format !== FORMAT || !Array.isArray(j.runs)) throw new Error('This file is not a NeuralLab experiment export.');
   if ((j.version ?? 0) > VERSION) throw new Error(`This file was written by a newer version of NeuralLab (format ${j.version}).`);
-  for (const r of j.runs)
-    if (typeof r?.id !== 'string' || !r.config?.data || !r.config?.train || !Array.isArray(r.history)) throw new Error('A run in this file is missing its configuration or history.');
-  return j.runs;
+  return j.runs.map(readRun);
+}
+
+/** Checks one imported run and restores what JSON cannot hold. Throws with the reason if it is unusable. */
+function readRun(r: Run): Run {
+  if (typeof r !== 'object' || r === null || typeof r.id !== 'string' || !r.config) throw new Error('A run in this file is missing its configuration or history.');
+  const text = (v: unknown, or: string) => (typeof v === 'string' ? v : or);
+  const f: Partial<Run['final']> = r.final;
+  if (typeof f !== 'object' || f === null) throw new Error(`The run "${text(r.name, r.id)}" is missing its final scores.`);
+  const date = new Date(text(r.createdAt, ''));
+  const states = Array.isArray(r.checkpoints) ? r.checkpoints : [];
+  if (!states.every((c) => typeof c?.state === 'object' && c.state && Array.isArray(c.state.order) && Array.isArray(c.state.rng) && c.state.model?.params)) throw new Error(`The run "${text(r.name, r.id)}" has a damaged checkpoint.`);
+  return {
+    ...r, config: checkConfig(r.config), name: text(r.name, 'Imported run'), createdAt: (Number.isNaN(date.getTime()) ? new Date() : date).toISOString(), lab: text(r.lab, 'imported'),
+    architecture: text(r.architecture, ''), dataset: text(r.dataset, ''), engine: text(r.engine, ''), task: r.task === 'regression' ? 'regression' : 'classification',
+    seed: readNumber(r.seed), params: readNumber(r.params), epochs: readNumber(r.epochs), steps: readNumber(r.steps), durationMs: readNumber(r.durationMs),
+    history: readHistory(r.history),
+    final: { train: readNumber(f.train), val: readNumber(f.val), trainMetric: readNumber(f.trainMetric), valMetric: readNumber(f.valMetric), ...(f.test !== undefined ? { test: readNumber(f.test), testMetric: readNumber(f.testMetric) } : {}) },
+    checkpoints: states.map((c, i) => ({ ...c, state: { ...c.state, rng: c.state.rng.map((g) => g.map(readNumber)) as TrainerState['rng'] }, id: text(c.id, `${r.id}-${i}`), name: text(c.name, `Checkpoint ${i + 1}`), epoch: readNumber(c.epoch), val: readNumber(c.val) })),
+  };
 }

@@ -21,9 +21,10 @@ export function atThreshold(y: ArrayLike<number>, P: ArrayLike<number>, t: numbe
 /** Per-example record used by the breakdowns: 0/1 error and confidence for classes, absolute residual and sd for values. */
 export interface Outcome { row: number; err: number; conf: number; pred: number; y: number }
 
-export function outcomes(r: SplitReport, K: number): Outcome[] {
+/** With two classes, `threshold` decides the answer: class 1 from that probability up. Confidence is the probability of the answer given. */
+export function outcomes(r: SplitReport, K: number, threshold?: number): Outcome[] {
   return Array.from(r.idx, (row, i) => {
-    if (r.P) { const k = argmaxRow(r.P, i, K); return { row, y: r.y[i], pred: k, err: k === r.y[i] ? 0 : 1, conf: r.P[i * K + k] }; }
+    if (r.P) { const k = threshold !== undefined && K === 2 ? Number(r.P[2 * i + 1] >= threshold) : argmaxRow(r.P, i, K); return { row, y: r.y[i], pred: k, err: k === r.y[i] ? 0 : 1, conf: r.P[i * K + k] }; }
     return { row, y: r.y[i], pred: r.pred![i], err: Math.abs(r.pred![i] - r.y[i]), conf: r.sd ? r.sd[i] : NaN };
   });
 }

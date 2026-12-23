@@ -271,7 +271,7 @@ ${t.clip === 'norm' ? `            nn.utils.clip_grad_norm_(trainable, ${t.clipL
             va = loss_fn(model(Xva), yva).item() if len(Xva) else float("nan")
 ${t.earlyStopping ? `        if va < best - 1e-6:
             best, best_epoch, best_state = va, epoch, {k: v.clone() for k, v in model.state_dict().items()}
-        elif epoch - best_epoch >= ${t.patience}:
+        elif best_state is not None and epoch - best_epoch >= ${t.patience}:
             print(f"stopped early at epoch {epoch + 1}, restoring epoch {best_epoch + 1}")
             model.load_state_dict(best_state)
             break

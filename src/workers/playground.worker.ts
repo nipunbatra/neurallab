@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
 /** Runs a playground Session off the main thread. All training and measurement happens here. */
-import { Session, type LabConfig, type SplitReport } from '../nn/session';
+import { Session, type HistoryPoint, type Interventions, type LabConfig, type SplitReport } from '../nn/session';
 import type { TrainConfig, TrainerState } from '../nn/trainer';
 
 export type PlayRequest =
-  | { type: 'configure'; config: LabConfig; frozen?: string[]; ablated?: Record<string, number[]>; state?: TrainerState; play?: boolean }
+  /** `version` comes back with every reply, so the page can ignore those about an earlier configuration. */
+  | ({ type: 'configure'; version: number; config: LabConfig; state?: TrainerState; history?: HistoryPoint[]; play?: boolean } & Partial<Interventions>)
   | { type: 'train'; train: TrainConfig }
   | { type: 'play' } | { type: 'pause' } | { type: 'ack' } | { type: 'stepBatch' } | { type: 'stepEpoch' } | { type: 'reset' }
   | { type: 'speed'; speed: number }
@@ -12,16 +13,17 @@ export type PlayRequest =
   | { type: 'ablate'; id: string; units: number[] }
   | { type: 'freeze'; id: string; on: boolean }
   | { type: 'test'; open: boolean }
-  | { type: 'restore'; state: TrainerState }
-  | { type: 'state'; rpc: number } | { type: 'report'; rpc: number; split: 0 | 1 | 2 };
+  | ({ type: 'restore'; state: TrainerState } & Partial<Interventions>)
+  | { type: 'state'; rpc: number } | { type: 'capture'; rpc: number } | { type: 'report'; rpc: number; split: 0 | 1 | 2 };
 
 let s: Session | null = null;
 let running = false;
 let acked = true;
 let speed = 2;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let version = 0;
 
-const post = (m: unknown) => (self as unknown as Worker).postMessage(m);
+const post = (m: object) => (self as unknown as Worker).postMessage({ ...m, version });
 
 function send(full: boolean): void {
   if (!s) return;
@@ -51,12 +53,16 @@ function loop(): void {
   if (running) timer = setTimeout(loop, Math.max(0, ms - (performance.now() - t0)));
 }
 
-function guard(f: () => void): void {
+function guard(f: () => void, rpc?: number): void {
   try {
     f();
   } catch (e) {
     running = false;
-    post({ type: 'error', message: (e as Error).message });
+    clearTimeout(timer);
+    // Without a session there is nothing left to show: the settings could not be built.
+    post({ type: 'error', message: (e as Error).message, empty: !s });
+    // Whoever asked is still waiting.
+    if (rpc !== undefined) post({ type: 'rpc', rpc, value: undefined });
   }
 }
 
@@ -66,10 +72,14 @@ self.onmessage = (ev: MessageEvent<PlayRequest>) => {
     switch (m.type) {
       case 'configure': {
         clearTimeout(timer);
-        s = new Session(m.config);
-        for (const f of m.frozen ?? []) if (s.trainer.model.info.nodes[f]) s.setFrozen(f, true);
-        for (const [k, u] of Object.entries(m.ablated ?? {})) s.setAblated(k, u);
-        if (m.state) s.trainer.setState(m.state);
+        version = m.version;
+        running = false;
+        s = null;
+        const next = new Session(m.config);
+        for (const f of m.frozen ?? []) if (next.trainer.model.info.nodes[f]) next.setFrozen(f, true);
+        for (const [k, u] of Object.entries(m.ablated ?? {})) next.setAblated(k, u);
+        if (m.state) next.restore(m.state, { history: m.history });
+        s = next;
         running = !!m.play;
         post({ type: 'info', info: s.info, engine: 'JavaScript reference engine, 64-bit floats, in a Web Worker' });
         send(true);
@@ -108,13 +118,14 @@ self.onmessage = (ev: MessageEvent<PlayRequest>) => {
       case 'test': if (s) s.testOpen = m.open; if (!running) send(false); break;
       case 'restore':
         if (!s) break;
-        s.trainer.setState(m.state);
-        s.done = false;
-        s.message = null;
-        send(false);
+        running = false;
+        clearTimeout(timer);
+        s.restore(m.state, m);
+        send(true);
         break;
       case 'state': post({ type: 'rpc', rpc: m.rpc, value: s?.trainer.getState() }); break;
+      case 'capture': post({ type: 'rpc', rpc: m.rpc, value: s?.capture() }); break;
       case 'report': post({ type: 'rpc', rpc: m.rpc, value: s?.report(m.split) as SplitReport }); break;
     }
-  });
+  }, 'rpc' in m ? m.rpc : undefined);
 };

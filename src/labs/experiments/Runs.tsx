@@ -3,8 +3,8 @@ import { meanStd } from '../../engine/metrics';
 import { differences, recipeKey } from '../../experiments/sweep';
 import { CONFIG_FORMAT } from '../../export/ExportDialog';
 import { go } from '../../lib/router';
-import { merge } from '../../lib/share';
-import { defaultConfig, type HistoryPoint, type LabConfig } from '../../nn/session';
+import type { HistoryPoint } from '../../nn/session';
+import { checkConfig } from '../../nn/validate';
 import { exportJson, useExperiments, type Checkpoint, type Run } from '../../store/experiments';
 import { usePlayground } from '../../store/playground';
 import { LineChart } from '../../ui/charts';
@@ -22,7 +22,8 @@ const value = (r: Run, k: SortKey): number | string => (k === 'val' ? r.final.va
 export const metricText = (r: Pick<Run, 'task'>, v: number | undefined): string => (v === undefined ? '–' : r.task === 'classification' ? pct(v) : fmt(v));
 
 export function openRun(r: Run, c?: Checkpoint): void {
-  usePlayground.getState().configure(structuredClone(r.config), { state: (c ?? r.checkpoints[r.checkpoints.length - 1])?.state });
+  const k = c ?? r.checkpoints[r.checkpoints.length - 1];
+  usePlayground.getState().configure(structuredClone(r.config), { state: k?.state, history: k && r.history, frozen: k?.frozen, ablated: k?.ablated });
   go('playground');
 }
 
@@ -59,7 +60,7 @@ export function Runs({ tabs, group, setGroup }: { tabs: React.ReactNode; group: 
     setError('');
     try {
       const j = JSON.parse(text) as { format?: string; config?: unknown };
-      if (j.format === CONFIG_FORMAT) { usePlayground.getState().configure(merge(defaultConfig, j.config) as LabConfig); toast('Configuration loaded.'); go('playground'); return; }
+      if (j.format === CONFIG_FORMAT) { usePlayground.getState().configure(checkConfig(j.config)); toast('Configuration loaded.'); go('playground'); return; }
       const n = await importJson(text);
       toast(`Imported ${plural(n, 'run')}.`);
     } catch (e) { setError(e instanceof SyntaxError ? 'This file is not valid JSON.' : (e as Error).message); }

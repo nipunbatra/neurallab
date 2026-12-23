@@ -282,6 +282,23 @@ export function makeSplit(n: number, valFrac: number, testFrac: number, r: RNG):
   return s;
 }
 
+/**
+ * A fixed set of rows is all the data there is, so repeated seeds must not trade test
+ * rows for training rows: results picked over several seeds would then have seen the
+ * test set. The test rows depend only on the number of rows. The seed divides the rest.
+ */
+function splitFixedRows(n: number, valFrac: number, testFrac: number, r: RNG): Uint8Array {
+  const s = new Uint8Array(n);
+  const p = new RNG(n).fork('test rows').permutation(n);
+  const nTest = Math.round(n * testFrac);
+  for (let i = 0; i < nTest; i++) s[p[i]] = TEST;
+  const rest = p.slice(nTest);
+  const nVal = Math.min(rest.length, Math.round(n * valFrac));
+  const q = r.permutation(rest.length);
+  for (let i = 0; i < nVal; i++) s[rest[q[i]]] = VAL;
+  return s;
+}
+
 function fromPoints(c: DataConfig): Dataset {
   const pts = c.points ?? [];
   const task = taskOf(c);
@@ -294,7 +311,7 @@ function fromPoints(c: DataConfig): Dataset {
     y[i] = p.y;
   });
   const root = new RNG(c.seed);
-  const split = makeSplit(n, c.valFrac, c.testFrac, root.fork('split'));
+  const split = splitFixedRows(n, c.valFrac, c.testFrac, root.fork('split'));
   const classes = task === 'classification' ? Math.max(2, c.classNames?.length ?? 0, ...pts.map((p) => p.y + 1)) : 0;
   const base = Math.min(d, 2);
   applyShift(X, y, d, base, split, c, root.fork('shift'));

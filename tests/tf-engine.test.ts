@@ -64,6 +64,17 @@ describe.each(['cpu', 'wasm'])('%s backend against the reference engine', (backe
     fast.dispose();
   });
 
+  it('is not changed by looking at gradients, and frees everything it allocates', async () => {
+    const g = chain([6], { type: 'dense', units: 8, activation: 'tanh' }, { type: 'dropout', rate: 0.4 }, { type: 'batchnorm' }, { type: 'dense', units: 3, activation: 'linear' });
+    const before = tf.memory().numTensors;
+    const a = make(g, 'crossEntropy').fast, b = make(g, 'crossEntropy').fast;
+    for (let i = 0; i < 3; i++) { await a.gradients(Int32Array.of(0, 1, 2)); await a.gradients(Int32Array.of(0, 1, 2), false); a.stepBatch(); b.stepBatch(); }
+    expect([...(await a.sync()).flatten()]).toEqual([...(await b.sync()).flatten()]);
+    expect(await a.predict(new Float32Array(0))).toHaveLength(0);
+    a.dispose(); b.dispose();
+    expect(tf.memory().numTensors).toBe(before);
+  });
+
   it.each([[3, 1, 'same'], [3, 2, 'same'], [2, 1, 'same'], [5, 1, 'valid'], [3, 2, 'valid'], [2, 3, 'valid'], [4, 3, 'same']] as const)(
     'convolution gradients with kernel %i, stride %i, %s padding', async (kernel, stride, padding) => {
       const g = chain([8, 9, 2], { type: 'conv2d', filters: 3, kernel: 3, stride: 1, padding: 'same', activation: 'tanh' }, { type: 'conv2d', filters: 3, kernel, stride, padding, activation: 'linear' }, { type: 'globalavgpool' });

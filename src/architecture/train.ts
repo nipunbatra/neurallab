@@ -135,7 +135,7 @@ export class ArchTask implements LoopTask {
       o.n += w.length;
     };
     if (this.tf) {
-      const { grads } = await this.tf.gradients(this.probe);
+      const { grads } = await this.tf.gradients(this.probe, false);
       const model = await this.tf.sync();
       for (const p of model.params.values()) put(p.node, p.trainable ? grads.get(p.key) : null, p.tensor.data);
     } else {
