@@ -1,40 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
-  DATASETS, FEATURES, SHIFTS, defaultData, generate, taskOf, type DataConfig, type DatasetKind, type ScalerKind, type Task,
+  DATASETS, FEATURES, SHIFTS, defaultData, taskOf, type DataConfig, type DatasetKind, type ScalerKind, type Task,
 } from '../../data/tabular';
 import { ACTIVATIONS, INITS } from '../../nn/layers';
 import { OPTIMIZERS, SCHEDULES, scheduleFactor } from '../../nn/optim';
 import type { LabConfig, LossChoice, NetConfig } from '../../nn/session';
 import { usePlayground } from '../../store/playground';
 import { Button, Check, Group, Level, Segmented, Select, Slider } from '../../ui/controls';
-import { marker, useCanvas } from '../../ui/plots';
+import { DatasetThumb } from '../../ui/dataset';
 import { useColors, useLevel } from '../../ui/theme';
 import { CsvDialog } from './CsvDialog';
-
-const thumbCache = new Map<string, ReturnType<typeof generate>>();
-export function DatasetThumb({ kind, checked, onPick }: { kind: DatasetKind; checked: boolean; onPick(): void }) {
-  const c = useColors();
-  const info = DATASETS.find((d) => d.kind === kind)!;
-  const ds = useMemo(() => {
-    const hit = thumbCache.get(kind) ?? generate({ ...defaultData, kind, n: 130, noise: kind === 'overlap' ? 0.2 : 0.12, classes: kind === 'clusters' ? 5 : 2, valFrac: 0, testFrac: 0 });
-    thumbCache.set(kind, hit);
-    return hit;
-  }, [kind]);
-  const ref = useCanvas(54, 54, (ctx) => {
-    for (let i = 0; i < ds.n; i++) {
-      const x = ds.X[i * ds.d];
-      const y = ds.task === 'classification' ? ds.X[i * ds.d + 1] : ds.y[i];
-      marker(ctx, ds.task === 'classification' ? ds.y[i] : 0, 27 + (x / 3.7) * 26, 27 - (y / 3.7) * 26, 1.45);
-      ctx.fillStyle = ds.task === 'classification' ? c.cat[ds.y[i] % 6] : c.ink2;
-      ctx.fill();
-    }
-  }, [ds, c]);
-  return (
-    <button type="button" className="thumb" role="radio" aria-checked={checked} aria-label={info.label} title={`${info.label}. ${info.about}`} onClick={onPick}>
-      <canvas ref={ref} />
-    </button>
-  );
-}
 
 export function Setup() {
   const { config, patch, setTrain, info } = usePlayground();

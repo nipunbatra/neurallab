@@ -235,6 +235,7 @@ table.data { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 table.data th { text-align: left; font-weight: 550; color: var(--ink-2); padding: 0.25rem 0.6rem 0.3rem 0; border-bottom: 1px solid var(--line-strong); white-space: nowrap; vertical-align: bottom; }
 table.data td { padding: 0.28rem 0.6rem 0.28rem 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.data .n { text-align: right; }
+table.data td.n { white-space: nowrap; }
 table.data tr[aria-selected='true'] td { background: var(--sunk); }
 .scroll-x { overflow-x: auto; max-width: 100%; }
 
@@ -356,3 +357,14 @@ html[data-mode='presentation'] .bench > .outputs { display: grid; grid-template-
 @media (max-width: 1000px) { html[data-mode='presentation'] .bench { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { .rail, .topbar, .transport .btn { display: none !important; } .app { display: block; } }
+
+/* ---- comparison grids ---- */
+.method-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(130px, 46%, 200px), 1fr)); gap: 0.7rem; }
+.method-card { border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0.5rem 0.55rem 0.55rem; text-align: left; display: grid; gap: 0.4rem; align-content: start; min-width: 0; }
+.method-card:hover { border-color: var(--ink-3); }
+.method-card[aria-pressed='true'] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.method-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; line-height: 1.25; }
+.method-head span { white-space: nowrap; color: var(--ink-2); font-size: 0.9rem; }
+.method-wait { aspect-ratio: 1; display: grid; place-items: center; background: var(--sunk); border-radius: 4px; color: var(--ink-2); font-size: 0.9rem; padding: 0.5rem; }
+.linkish { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.linkish:hover { text-decoration-color: currentColor; }

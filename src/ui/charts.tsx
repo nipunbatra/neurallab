@@ -23,7 +23,7 @@ export interface RefLine {
   label: string;
 }
 
-const PAD = { l: 46, r: 14, t: 10, b: 32 };
+const PAD = { l: 52, r: 14, t: 10, b: 32 };
 
 const lowerBound = (x: ArrayLike<number>, v: number) => {
   let lo = 0;
@@ -125,7 +125,7 @@ export function LineChart(p: {
 
   return (
     <figure className="chart" ref={ref}>
-      <div className="row between" style={{ marginBottom: 2, minHeight: '1.4rem' }}>
+      <div className="row between top" style={{ marginBottom: 2, minHeight: '1.4rem', flexWrap: 'nowrap' }}>
         {p.series.length > 1 ? <Legend items={p.series.filter((s) => !s.hidden)} /> : <span className="small muted">{p.title ?? ''}</span>}
         {p.table !== false && (
           <Button size="sm" variant="quiet" icon="table" aria-label={showTable ? 'Show the chart' : 'Show the data as a table'} pressed={showTable} onClick={() => setShowTable(!showTable)} />
