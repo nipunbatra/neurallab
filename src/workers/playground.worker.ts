@@ -105,7 +105,7 @@ self.onmessage = (ev: MessageEvent<PlayRequest>) => {
       case 'param': s?.setParam(m.key, m.index, m.value); if (!running) send(false); break;
       case 'ablate': s?.setAblated(m.id, m.units); if (!running) send(false); break;
       case 'freeze': s?.setFrozen(m.id, m.on); if (!running) send(false); break;
-      case 'test': if (s) s.testOpen = m.open; break;
+      case 'test': if (s) s.testOpen = m.open; if (!running) send(false); break;
       case 'restore':
         if (!s) break;
         s.trainer.setState(m.state);

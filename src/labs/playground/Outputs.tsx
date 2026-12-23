@@ -83,6 +83,7 @@ export function PredictionPanel() {
         {info.task === 'classification' && (
           <ul className="legend">{ds.classNames.map((n, k) => <li key={k}><MarkerKey k={k} color={c.cat[k % 6]} />{n}</li>)}</ul>
         )}
+        {editable && <span className="muted">Hollow points are for validation, ringed ones for testing.</span>}
         {!editable && (
           <span className="row tight">
             <Check label="Training" checked={show.train} onChange={(train) => setShow({ ...show, train })} />
@@ -125,7 +126,7 @@ export function CurvesPanel() {
           <tr><td>Validation</td><td className="n">{fmt(snap.now.val, 4)}</td><td className="n">{cls ? pct(snap.now.valMetric) : fmt(snap.now.valMetric)}</td></tr>
           <tr>
             <td>Test</td>
-            {testOpen ? <><td className="n">{fmt(history.at(-1)?.test, 4)}</td><td className="n">{cls ? pct(history.at(-1)?.testMetric ?? NaN) : fmt(history.at(-1)?.testMetric)}</td></>
+            {testOpen ? <><td className="n">{fmt(snap.now.test, 4)}</td><td className="n">{cls ? pct(snap.now.testMetric ?? NaN) : fmt(snap.now.testMetric)}</td></>
               : <td colSpan={2} className="n"><Button size="sm" icon="lock" disabled={config.data.testFrac === 0} onClick={openTest}>Open test set</Button></td>}
           </tr>
         </tbody>

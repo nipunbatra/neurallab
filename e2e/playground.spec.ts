@@ -85,3 +85,45 @@ test('exports a script, a configuration and weights', async ({ page, isMobile })
   await page.getByRole('button', { name: /Download metrics.csv/ }).click();
   expect((await save).suggestedFilename()).toBe('metrics.csv');
 });
+
+test('editing one weight changes the loss, and undo restores it', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'same code path as on desktop');
+  await page.goto('#/playground');
+  await expect(stat(page, 'Training loss')).not.toHaveText('–');
+  // Aim just below the first input tile, where its lines leave.
+  const tile = page.locator('.section .unit').first();
+  const box = (await tile.boundingBox())!;
+  const editor = page.getByRole('dialog', { name: 'Edit weight' });
+  for (let d = 4; d < 40 && !(await editor.isVisible()); d += 4) await page.mouse.click(box.x + box.width / 2, box.y + box.height + d);
+  await expect(editor).toBeVisible();
+  const loss = await stat(page, 'Training loss').innerText();
+  await editor.getByRole('spinbutton').or(editor.getByRole('textbox')).first().fill('3');
+  await page.keyboard.press('Enter');
+  await expect(stat(page, 'Training loss')).not.toHaveText(loss);
+  await editor.getByRole('button', { name: 'Undo' }).click();
+  await expect(stat(page, 'Training loss')).toHaveText(loss);
+});
+
+test('drawn points become training data', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'same code path as on desktop');
+  await page.goto('#/playground');
+  await page.getByRole('button', { name: 'Draw points' }).click();
+  await page.getByRole('radio', { name: 'Class B' }).click();
+  const plot = page.locator('.panel', { has: page.getByRole('heading', { name: 'Prediction' }) }).locator('.plot canvas').first();
+  const before = await page.evaluate(() => location.hash);
+  const box = (await plot.boundingBox())!;
+  const loss = await stat(page, 'Training loss').innerText();
+  for (const [u, v] of [[0.2, 0.15], [0.25, 0.1], [0.3, 0.12], [0.22, 0.08]]) await page.mouse.click(box.x + box.width * u, box.y + box.height * v);
+  await expect(stat(page, 'Training loss')).not.toHaveText(loss);
+  expect(await page.evaluate(() => location.hash)).toBe(before);
+});
+
+test('the test set stays sealed until it is opened', async ({ page, isMobile }) => {
+  test.skip(!!isMobile, 'same code path as on desktop');
+  await page.goto('#/playground');
+  await expect(stat(page, 'Training loss')).not.toHaveText('–');
+  const row = page.getByRole('row', { name: /^Test/ });
+  await expect(row).not.toContainText('%');
+  await row.getByRole('button', { name: 'Open test set' }).click();
+  await expect(row).toContainText('%');
+});

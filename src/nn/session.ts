@@ -125,7 +125,8 @@ export interface Snapshot {
   history: HistoryPoint[];
   historyStart: number;
   /** Loss and accuracy (or RMSE) of the current weights, including any interventions. */
-  now: { train: number; val: number; trainMetric: number; valMetric: number };
+  /** Scores of the current weights. Test scores exist only while the test set is open. */
+  now: { train: number; val: number; trainMetric: number; valMetric: number; test?: number; testMetric?: number };
   /** Classification: G×G×K probabilities. Regression: G predictions, then G standard deviations if modelled. */
   field: Float32Array;
   fieldSize: number;
@@ -536,11 +537,12 @@ export class Session {
     this.sent = this.history.length;
     const a = this.evaluate(0);
     const b = this.evaluate(1);
+    const c = this.testOpen ? this.evaluate(2) : null;
     const size = this.info.task === 'regression' ? 240 : fieldSize;
     return {
       epoch: t.epoch, step: t.step, lr: t.lr, batchLoss: this.batchLoss, gradNorm: this.gradNorm, trainMs: this.trainMs,
       history: this.history.slice(full ? 0 : start), historyStart: full ? 0 : start,
-      now: { train: a.loss, val: b.loss, trainMetric: a.metric, valMetric: b.metric },
+      now: { train: a.loss, val: b.loss, trainMetric: a.metric, valMetric: b.metric, ...(c ? { test: c.loss, testMetric: c.metric } : {}) },
       field: this.outputField(size), fieldSize: size,
       ...m, unitSize: this.unitSize,
       params: [...t.model.params.values()].map((p) => ({

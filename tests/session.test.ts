@@ -125,4 +125,18 @@ describe('what the interface draws is the model state', () => {
     const r = s.report(2).regression!;
     expect(r.coverage90!).toBeGreaterThan(0.8);
   });
+
+  it('scores the test set for the current weights, and only while it is open', () => {
+    const s = new Session(cfg());
+    s.stepEpoch();
+    expect(s.snapshot(true).now.test).toBeUndefined();
+    s.testOpen = true;
+    const at = s.snapshot(false).now;
+    expect(at.test).toBeCloseTo(s.evaluate(2).loss, 12);
+    const key = [...s.trainer.model.params.keys()][0];
+    s.setParam(key, 0, 3);
+    expect(s.snapshot(false).now.test).not.toBe(at.test);
+    s.testOpen = false;
+    expect(s.snapshot(false).now.test).toBeUndefined();
+  });
 });
