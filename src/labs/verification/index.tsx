@@ -62,10 +62,10 @@ export default function Verification() {
           { label: 'Largest gradient error', value: out.length ? sig(Math.max(0, ...out.filter((o) => o.group === 'gradients' && o.error !== null).map((o) => o.error!))) : '–' },
           { label: 'Time', value: duration(out.reduce((s, o) => s + o.ms, 0)) },
         ]} />}
-        <p className="small muted">Errors are the largest absolute difference in any single number, divided by the reference value when that is larger than 1. The project’s test suite runs these same checks and several hundred more.</p>
+        <p className="small muted" style={{ marginTop: '0.6rem' }}>Errors are the largest absolute difference in any single number, divided by the reference value when that is larger than 1. The project’s test suite runs these same checks and several hundred more.</p>
       </Panel>
       <div className="verify-cols">{COLUMNS.map((col) => <div key={col[0]}>{col.map((id) => { const g = GROUPS[id]; return <Results key={id} title={g.title} note={g.note} rows={out.filter((o) => o.group === id)} />; })}</div>)}</div>
-      <Panel title="Accelerated backends on this device" note={`The convolution lab can train on faster backends with 32-bit numbers. Each one first repeats a small training run of the reference engine, and is refused if any relative error exceeds ${TOLERANCE}.`} actions={<Button size="sm" disabled={checking} onClick={check}>{checking ? 'Checking' : backends.length ? 'Check again' : 'Check the backends'}</Button>}>
+      <Panel title="Accelerated backends on this device" note={`The convolution lab, and image networks in the architecture lab, can train on faster backends with 32-bit numbers. Each one first repeats a small training run of the reference engine, and is refused if any relative error exceeds ${TOLERANCE}.`} actions={<Button size="sm" disabled={checking} onClick={check}>{checking ? 'Checking' : backends.length ? 'Check again' : 'Check the backends'}</Button>}>
         {backendError && <Note kind="bad">{backendError}</Note>}
         {(backends.length > 0 || checking) && <div className="scroll-x"><table className="data">
           <thead><tr><th>Backend</th><th>Runs on</th><th className="n">Outputs</th><th className="n">Gradients</th><th className="n">Three Adam steps</th><th className="n">Time per step</th><th>Verdict</th></tr></thead>

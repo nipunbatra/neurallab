@@ -21,7 +21,7 @@ export interface NoiseOutput {
   error: number[];
   /** Share of batches whose gradient points less than 90° from the full gradient. */
   downhill: number[];
-  /** Cost of the same error, √((N−B)/(N−1)/B) times the spread of single-example gradients. */
+  /** What sampling theory predicts for `error`: s·√((1 − B/N)/B), with s the spread of single-example gradients. */
   theory: number[];
 }
 

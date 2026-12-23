@@ -156,9 +156,9 @@ export function LineChart(p: {
           <clipPath id={clip}><rect x={PAD.l - 5} y={PAD.t - 5} width={iw + 10} height={ih + 8} /></clipPath>
           <g clipPath={`url(#${clip})`}>{vis.map((s) => s.band && <path key={`b${s.name}`} d={band(s)} fill={s.color} opacity={0.16} />)}</g>
           {p.refs?.map((r) => r.axis === 'y' ? (
-            <g key={r.label}><line x1={PAD.l} x2={W - PAD.r} y1={sy(r.at)} y2={sy(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text x={W - PAD.r} y={sy(r.at) - 4} textAnchor="end">{r.label}</text></g>
+            <g key={r.label}><line x1={PAD.l} x2={W - PAD.r} y1={sy(r.at)} y2={sy(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text className="ref-label" x={W - PAD.r} y={sy(r.at) - 4} textAnchor="end">{r.label}</text></g>
           ) : (
-            <g key={r.label}><line y1={PAD.t} y2={PAD.t + ih} x1={sx(r.at)} x2={sx(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text x={sx(r.at) + (sx(r.at) > W * 0.7 ? -5 : 5)} y={PAD.t + 10} textAnchor={sx(r.at) > W * 0.7 ? 'end' : 'start'}>{r.label}</text></g>
+            <g key={r.label}><line y1={PAD.t} y2={PAD.t + ih} x1={sx(r.at)} x2={sx(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text className="ref-label" x={sx(r.at) + (sx(r.at) > W * 0.7 ? -5 : 5)} y={PAD.t + 10} textAnchor={sx(r.at) > W * 0.7 ? 'end' : 'start'}>{r.label}</text></g>
           ))}
           <g clipPath={`url(#${clip})`}>
           {vis.map((s) => <path key={s.name} d={path(s)} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash ? '2 5' : undefined} />)}
