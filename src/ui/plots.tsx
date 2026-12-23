@@ -508,7 +508,7 @@ export function Heatmap(p: {
   const max = useMemo(() => {
     if (p.max !== undefined) return p.max;
     let m = 1e-12;
-    for (let i = 0; i < p.data.length; i++) m = Math.max(m, Math.abs(p.data[i]));
+    for (let i = 0; i < p.data.length; i++) if (Number.isFinite(p.data[i])) m = Math.max(m, Math.abs(p.data[i]));
     return m;
   }, [p.data, p.max]);
   const lo = kind === 'sequential' ? p.min ?? 0 : 0;
@@ -525,6 +525,12 @@ export function Heatmap(p: {
     for (let r = 0; r < p.rows; r++)
       for (let q = 0; q < p.cols; q++) {
         const v = p.data[r * p.cols + q];
+        // Missing values stay visibly empty instead of borrowing a colour.
+        if (!Number.isFinite(v)) {
+          ctx.fillStyle = c.lineStrong;
+          ctx.fillRect(gutter + (q + 0.5) * cell - 1.5, top + (r + 0.5) * cell - 0.5, 3, 1);
+          continue;
+        }
         ctx.fillStyle = color(v);
         ctx.fillRect(gutter + q * cell, top + r * cell, cell - g + (g ? 0 : 0.4), cell - g + (g ? 0 : 0.4));
         if (p.showValues && cell >= 26) {

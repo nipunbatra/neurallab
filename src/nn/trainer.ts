@@ -18,6 +18,8 @@ export interface TrainConfig {
   clip: ClipMode;
   clipLimit: number;
   l1: number;
+  /** Data augmentation: standard deviation of fresh Gaussian noise added to every training input, in standardized units. */
+  augment?: number;
   earlyStopping: boolean;
   patience: number;
   seed: number;
@@ -123,6 +125,8 @@ export class Trainer {
   /** Forward and backward on the given rows without touching the weights. Returns the data loss. */
   computeGradients(idx: ArrayLike<number>, training = true, hook: Hook | undefined = this.hook): number {
     const { x, y } = this.batch(idx);
+    const jitter = this.cfg.augment ?? 0;
+    if (training && jitter > 0) for (let i = 0; i < x.data.length; i++) x.data[i] += this.noiseRng.normal(0, jitter);
     this.model.zeroGrad();
     const out = this.model.forward(x, { training, rng: this.noiseRng, hook });
     const data = lossTensor(this.loss, out, y);

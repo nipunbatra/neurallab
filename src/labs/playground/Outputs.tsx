@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { TRUTH, type DatasetKind } from '../../data/tabular';
 import type { HistoryPoint } from '../../nn/session';
-import { usePlayground } from '../../store/playground';
+import { testLooks, usePlayground } from '../../store/playground';
 import { LineChart } from '../../ui/charts';
 import { Button, Check, Icon, Level, Note, Panel, Segmented, Tabs } from '../../ui/controls';
 import { fmt, pct } from '../../ui/format';
@@ -99,6 +99,7 @@ const series = (h: HistoryPoint[], k: keyof HistoryPoint) => ({ x: h.map((p) => 
 
 export function CurvesPanel() {
   const { history, info, snap, testOpen, openTest, testOpenedAt, config } = usePlayground();
+  const looks = usePlayground(testLooks);
   const c = useColors();
   const [tab, setTab] = useState<'loss' | 'metric' | 'grad' | 'lr'>('loss');
   const [log, setLog] = useState(false);
@@ -130,7 +131,7 @@ export function CurvesPanel() {
         </tbody>
       </table>
       <p className="small muted" style={{ marginTop: 6 }}>
-        {testOpen ? `Test set opened at epoch ${testOpenedAt}. Choices made after that are no longer blind, and saved runs record it.` : 'Tune with the validation set. Open the test set once, when you have finished choosing.'}
+        {testOpen ? `Test set opened at epoch ${testOpenedAt}. Choices made after that are no longer blind, and saved runs record it.${looks > 1 ? ` You have now scored ${looks} different models on this test set.` : ''}` : 'Tune with the validation set. Open the test set once, when you have finished choosing.'}
       </p>
       <Level from="advanced"><div style={{ marginTop: 8 }}><Button size="sm" onClick={() => go('evaluation')}>Full evaluation</Button></div></Level>
     </Panel>

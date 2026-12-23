@@ -254,7 +254,9 @@ ${t.earlyStopping ? '    best, best_epoch, best_state = float("inf"), 0, None\n'
             for g in opt.param_groups:
                 g["lr"] = LR * lr_factor(epoch + i / len(Xtr), EPOCHS)
             opt.zero_grad()
-            loss = loss_fn(model(Xtr[idx]), ytr[idx])
+${(t.augment ?? 0) > 0 ? `            xb = Xtr[idx]
+            xb = xb + ${t.augment} * torch.randn_like(xb)  # input jitter, fresh every time
+            loss = loss_fn(model(xb), ytr[idx])` : '            loss = loss_fn(model(Xtr[idx]), ytr[idx])'}
 ${t.l1 > 0 ? `            loss = loss + ${t.l1} * sum(p.abs().sum() for p in trainable if p.dim() > 1)\n` : ''}            loss.backward()
 ${t.clip === 'norm' ? `            nn.utils.clip_grad_norm_(trainable, ${t.clipLimit})\n` : t.clip === 'value' ? `            nn.utils.clip_grad_value_(trainable, ${t.clipLimit})\n` : ''}            opt.step()
         model.eval()

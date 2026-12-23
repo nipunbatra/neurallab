@@ -28,7 +28,7 @@ export const kerasUnsupported = (g: GraphSpec): string[] => [
   ...(g.nodes.some((n) => n.type === 'rnn' && n.cell === 'lstm') ? ['LSTM weight import (Keras keeps one bias vector where NeuralLab keeps two)'] : []),
 ];
 
-export function kerasModel(g: GraphSpec, reg = ''): { code: string; load: string } {
+export function kerasModel(g: GraphSpec, reg = '', augment = 0): { code: string; load: string } {
   const a = analyzeGraph(g);
   const L: string[] = [];
   const load: string[] = [];
@@ -40,7 +40,9 @@ export function kerasModel(g: GraphSpec, reg = ''): { code: string; load: string
     const call = (e: string, name = true) => L.push(`${id} = ${e.replace(/\)$/, `${name ? `${/\($/.test(e.slice(0, -1)) ? '' : ', '}name="${id}"${t}` : ''})`)}(${x[0]})`);
     const w = (k: string) => `W("${n.id}/${k}")`;
     switch (n.type) {
-      case 'input': L.push(`inputs = ${id} = keras.Input([${n.shape!.join(', ')}])`); break;
+      case 'input': L.push(`inputs = ${id} = keras.Input([${n.shape!.join(', ')}])`);
+        if (augment > 0) L.push(`${id} = layers.GaussianNoise(${augment})(${id})  # input jitter, active only during training`);
+        break;
       case 'dense':
         call(`layers.Dense(${n.units}, activation=${ACT[n.activation ?? 'linear']}, use_bias=${n.useBias === false ? 'False' : 'True'}, kernel_initializer=${initializer(n)}${reg})`);
         set(id, n.useBias === false ? [w('W')] : [w('W'), w('b')]);
@@ -95,7 +97,7 @@ export function toKeras(job: ExportJob): string {
   // Keras' L2(c) adds c·‖w‖², whose gradient is 2c·w; our decay adds λ·w.
   const coupled = o.kind !== 'adamw' && o.weightDecay > 0 ? o.weightDecay / 2 : 0;
   const reg = t.l1 > 0 || coupled ? `, kernel_regularizer=keras.regularizers.L1L2(l1=${t.l1}, l2=${coupled})` : '';
-  const m = kerasModel(graph, reg);
+  const m = kerasModel(graph, reg, t.augment);
   const clip = t.clip === 'norm' ? `, global_clipnorm=${t.clipLimit}` : t.clip === 'value' ? `, clipvalue=${t.clipLimit}` : '';
   const optim: Record<string, string> = {
     sgd: `keras.optimizers.SGD(rate${clip})`, momentum: `keras.optimizers.SGD(rate, momentum=${o.momentum}${clip})`, nesterov: `keras.optimizers.SGD(rate, momentum=${o.momentum}, nesterov=True${clip})`,

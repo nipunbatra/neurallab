@@ -1,5 +1,5 @@
 /** SVG charts with one shared look: recessive grid, 2px lines, crosshair tooltips, legends, and a table view. */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode, useId } from 'react';
 import { toCsv } from '../data/csv';
 import { Button, download, useWidth } from './controls';
 import { fmt, tickLabel, ticks } from './format';
@@ -45,6 +45,7 @@ export function LineChart(p: {
   const c = useColors();
   const [hover, setHover] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const clip = useId();
   const vis = p.series.filter((s) => !s.hidden && s.x.length > 0);
   const f = p.format ?? ((v: number) => fmt(v));
 
@@ -66,7 +67,7 @@ export function LineChart(p: {
     if (a === b) b = a + 1;
     if (p.logY) { lo = Math.log10(lo); hi = Math.log10(hi); if (hi - lo < 0.2) { hi += 0.1; lo -= 0.1; } }
     else {
-      if (hi === lo) { hi += 0.5; lo -= 0.5; }
+      if (hi === lo) { if (lo === 0) hi = 1; else { hi += 0.5; lo -= 0.5; } }
       const m = (hi - lo) * 0.06;
       if (lo > 0 && lo < hi * 0.6) lo = 0; else lo -= lo === 0 ? 0 : m;
       hi += m;
@@ -82,7 +83,9 @@ export function LineChart(p: {
   const sx = (v: number) => PAD.l + (((p.logX ? Math.log10(v) : v) - x0) / (x1 - x0)) * iw;
   const sy = (v: number) => {
     const u = p.logY ? Math.log10(Math.max(v, 1e-300)) : v;
-    return PAD.t + ih - Math.max(-0.02, Math.min(1.02, (u - y0) / (y1 - y0))) * ih;
+    // With a fixed domain the curves are clipped at the frame, so leaving it stays visible as leaving it.
+    const m = p.yDomain ? 4 : 0.02;
+    return PAD.t + ih - Math.max(-m, Math.min(1 + m, (u - y0) / (y1 - y0))) * ih;
   };
   const logTicks = (lo: number, hi: number, n: number) => ticks(lo, hi, Math.min(n, Math.max(1, Math.ceil(hi - lo)))).filter((v) => hi - lo < 1.5 || Number.isInteger(+v.toFixed(6))).map((v) => 10 ** v);
   const yt = p.logY ? logTicks(y0, y1, 5) : ticks(y0, y1, H < 150 ? 3 : 5);
@@ -146,14 +149,17 @@ export function LineChart(p: {
           <line className="axis" x1={PAD.l} x2={W - PAD.r} y1={PAD.t + ih} y2={PAD.t + ih} />
           <text x={PAD.l + iw / 2} y={H - 2} textAnchor="middle">{p.xLabel}</text>
           <text transform={`translate(11 ${PAD.t + ih / 2}) rotate(-90)`} textAnchor="middle">{p.yLabel}</text>
-          {vis.map((s) => s.band && <path key={`b${s.name}`} d={band(s)} fill={s.color} opacity={0.16} />)}
+          <clipPath id={clip}><rect x={PAD.l - 5} y={PAD.t - 5} width={iw + 10} height={ih + 8} /></clipPath>
+          <g clipPath={`url(#${clip})`}>{vis.map((s) => s.band && <path key={`b${s.name}`} d={band(s)} fill={s.color} opacity={0.16} />)}</g>
           {p.refs?.map((r) => r.axis === 'y' ? (
             <g key={r.label}><line x1={PAD.l} x2={W - PAD.r} y1={sy(r.at)} y2={sy(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text x={W - PAD.r} y={sy(r.at) - 4} textAnchor="end">{r.label}</text></g>
           ) : (
             <g key={r.label}><line y1={PAD.t} y2={PAD.t + ih} x1={sx(r.at)} x2={sx(r.at)} stroke={c.ink2} strokeWidth={1.5} strokeDasharray="6 4" /><text x={sx(r.at) + (sx(r.at) > W * 0.7 ? -5 : 5)} y={PAD.t + 10} textAnchor={sx(r.at) > W * 0.7 ? 'end' : 'start'}>{r.label}</text></g>
           ))}
+          <g clipPath={`url(#${clip})`}>
           {vis.map((s) => <path key={s.name} d={path(s)} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash ? '2 5' : undefined} />)}
           {vis.map((s) => (s.points || s.x.length === 1) && Array.from(s.x, (x, i) => Number.isFinite(s.y[i]) && <circle key={`${s.name}${i}`} cx={sx(x)} cy={sy(s.y[i])} r={4} fill={s.color} stroke={c.panel} strokeWidth={2} />))}
+          </g>
           {hxv !== null && <line x1={sx(hxv)} x2={sx(hxv)} y1={PAD.t} y2={PAD.t + ih} stroke={c.ink3} strokeWidth={1} />}
           {near.map(({ s, i }) => <circle key={s.name} cx={sx(s.x[i])} cy={sy(s.y[i])} r={4.5} fill={s.color} stroke={c.panel} strokeWidth={2} />)}
         </svg>

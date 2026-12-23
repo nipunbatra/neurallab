@@ -111,6 +111,7 @@ export function Setup() {
           {(o.kind === 'momentum' || o.kind === 'nesterov') && <Slider label="Momentum" value={o.momentum} min={0} max={0.99} step={0.01} onChange={(momentum) => opt({ momentum })} />}
           <Slider label="Weight decay (L2)" value={o.weightDecay} min={0} max={0.3} step={0.001} onChange={(weightDecay) => opt({ weightDecay })} hint={o.kind === 'adamw' ? 'Decoupled: shrinks weights directly.' : undefined} />
           <Slider label="L1 penalty" value={t.l1} min={0} max={0.05} step={0.0005} onChange={(l1) => setTrain({ l1 })} />
+          <Slider label="Input jitter" value={t.augment ?? 0} min={0} max={1} step={0.02} onChange={(augment) => setTrain({ augment })} hint="Data augmentation: fresh random noise on every training input, every time it is used." />
           <Select label="Gradient clipping" value={t.clip} options={[{ value: 'none', label: 'Off' }, { value: 'norm', label: 'By global norm' }, { value: 'value', label: 'By value' }]} onChange={(clip) => setTrain({ clip })} />
           {t.clip !== 'none' && <Slider label="Clip at" value={t.clipLimit} min={0.01} max={10} log onChange={(clipLimit) => setTrain({ clipLimit })} />}
           <Check label="Stop early when validation loss stalls" checked={t.earlyStopping} onChange={(earlyStopping) => setTrain({ earlyStopping })} />

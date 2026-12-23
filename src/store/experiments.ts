@@ -33,6 +33,8 @@ export interface Run {
   final: { train: number; val: number; trainMetric: number; valMetric: number; test?: number; testMetric?: number };
   /** Epoch at which the test set was opened, if it ever was. */
   testOpenedAt?: number | null;
+  /** Number of different models scored on this test set before this run was saved, this one included. */
+  testLooks?: number;
   message?: string | null;
   checkpoints: Checkpoint[];
 }

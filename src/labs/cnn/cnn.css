@@ -1,0 +1,85 @@
+.cnn-block { border: 1px solid var(--line); border-radius: var(--r); padding: 0.35rem 0.6rem 0.65rem; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 0.6rem; position: relative; min-width: 0; }
+.cnn-block legend { font-weight: 650; font-size: 0.92rem; padding: 0 0.3rem; margin-left: -0.3rem; }
+.cnn-block > .btn { position: absolute; right: 0.2rem; top: -1.55rem; }
+.cnn-block + .cnn-block { margin-top: 0.4rem; }
+
+.cnn-pixels { border: 0; background: none; padding: 0; display: block; cursor: crosshair; touch-action: none; line-height: 0; border-radius: 3px; }
+.cnn-digit { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+.cnn-digit > .grow { min-width: 170px; }
+.cnn-digit > .stack { width: 196px; }
+.cnn-draw { touch-action: none; cursor: crosshair; border-radius: 6px; outline: 1px solid var(--line-strong); }
+.cnn-verdict { display: flex; gap: 0.3rem 1.1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.cnn-verdict > div { display: grid; line-height: 1.2; }
+.cnn-verdict strong { font-size: 1.7rem; font-variant-numeric: proportional-nums; }
+.cnn-probs { border-collapse: collapse; width: 100%; font-size: 0.87rem; }
+.cnn-probs th { font-weight: 600; width: 1.1rem; text-align: left; padding: 0; }
+.cnn-probs td { padding: 1px 0; }
+.cnn-probs .n { text-align: right; width: 3rem; color: var(--ink-2); line-height: 1.2; }
+.cnn-probs .bars i { display: block; height: 6px; border-radius: 0 3px 3px 0; min-width: 1px; }
+.cnn-probs .bars i + i { margin-top: 2px; }
+.cnn-col { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+.cnn-picks { display: flex; flex-wrap: wrap; gap: 0.1rem; margin-top: 0.8rem; align-items: center; }
+.cnn-picks > button:not(.btn), .cnn-gallery > button { border: 0; background: none; padding: 2px; border-radius: 5px; line-height: 0; outline-offset: 0; }
+.cnn-picks > button:not(.btn):hover, .cnn-gallery > button:hover { background: var(--line-strong); }
+.cnn-picks > button[aria-pressed='true']:not(.btn) { background: var(--ink); }
+
+.cnn-inside { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.cnn-input { display: grid; gap: 0.5rem; position: sticky; top: 5rem; }
+.cnn-strata { display: grid; gap: 0.75rem; min-width: 0; }
+.cnn-stratum { display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 12px; align-items: center; }
+.cnn-stratum + .cnn-stratum { border-top: 1px solid var(--line); padding-top: 0.75rem; }
+.cnn-strata[data-narrow] .cnn-stratum { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.cnn-name { display: grid; line-height: 1.3; }
+.cnn-maps { display: flex; flex-wrap: wrap; gap: 6px; }
+.cnn-map { border-radius: 4px; outline: 1px solid var(--line); }
+.cnn-map[data-on] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cnn-ticks { display: flex; }
+.cnn-ticks span { flex: 1; text-align: center; }
+
+.cnn-worked { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.8rem; display: grid; gap: 0.6rem; }
+.cnn-sum { display: flex; align-items: center; gap: 0.7rem 0.9rem; flex-wrap: wrap; }
+.cnn-sum > span { font-size: 1.3rem; padding-top: 1.1rem; }
+.cnn-grid > div { display: grid; gap: 2px; margin-top: 0.2rem; }
+.cnn-grid > div > span { display: grid; place-items: center; height: 1.9rem; min-width: 2.9rem; border-radius: 3px; font-size: 0.87rem; background: var(--sunk); padding: 0 0.15rem; }
+.cnn-grid > div[data-dense] > span { height: 1.5rem; min-width: 2.1rem; font-size: 0.8rem; }
+.cnn-grid span[data-pad] { background: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; color: var(--ink-2); }
+.cnn-grid span[data-mark] { outline: 2px solid var(--ink); font-weight: 700; }
+.cnn-total dl { display: grid; gap: 0.1rem; }
+.cnn-total dl > div { display: flex; justify-content: space-between; gap: 1.4rem; font-size: 0.92rem; }
+.cnn-total dt { color: var(--ink-2); }
+.cnn-total dd { font-weight: 650; }
+.cnn-total .line { border-top: 1px solid var(--line-strong); }
+.cnn-total { max-width: 24rem; }
+
+.cnn-edit { display: grid; gap: 2px; }
+.cnn-edit > span { border-radius: 3px; }
+.cnn-edit .num { width: 100%; background: none; text-align: center; padding: 0.3rem 0; }
+.cnn-edit .num:hover, .cnn-edit .num:focus { border-color: currentColor; }
+.cnn-choose { display: flex; gap: 0.5rem; margin-top: 0.9rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.cnn-editor { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 1.2rem; margin-top: 0.6rem; align-items: start; }
+.cnn-editor[data-wide] { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+.cnn-edit[data-small] .num { font-size: 0.74rem; font-weight: 500; }
+.cnn-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cnn-pair:empty { display: none; }
+.cnn-pair figcaption { margin: 0.2rem 0; }
+.cnn-shift { display: flex; gap: 1.2rem; align-items: center; }
+
+.cnn-confusion { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; font-size: 0.87rem; }
+.cnn-confusion th { font-weight: 550; color: var(--ink-2); padding: 0; }
+.cnn-confusion tr > :first-child { width: 3.6rem; text-align: right; padding-right: 0.4rem; }
+.cnn-confusion td { padding: 0; }
+.cnn-confusion button { display: block; border: 0; width: 100%; height: 1.6rem; border-radius: 3px; background: var(--sunk); padding: 0; font-weight: 600; }
+.cnn-confusion button[data-diag] { background: none; font-weight: 450; color: var(--ink-2); }
+.cnn-confusion button:disabled { cursor: default; }
+.cnn-confusion button:not(:disabled):hover { outline: 1px solid var(--ink-3); }
+.cnn-confusion button[aria-pressed='true'] { outline: 2px solid var(--ink); }
+.cnn-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 0.4rem; }
+.cnn-gallery > button { display: grid; justify-items: center; gap: 0.35rem; line-height: 1.1; padding: 4px 2px; }
+
+@media (max-width: 760px) {
+  .cnn-inside { grid-template-columns: minmax(0, 1fr); }
+  .cnn-input { position: static; grid-template-columns: 196px minmax(0, 1fr); }
+  .cnn-input > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .cnn-editor { grid-template-columns: minmax(0, 1fr); }
+  .cnn-digit > .grow { flex-basis: 100%; }
+}

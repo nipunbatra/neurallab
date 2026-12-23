@@ -23,6 +23,8 @@ interface PlayState {
   speed: number;
   testOpen: boolean;
   testOpenedAt: number | null;
+  /** How many different models have been scored on each test set in this visit. Reusing a test set to choose between models biases it. */
+  testLooks: Record<string, string[]>;
   frozen: string[];
   ablated: Record<string, number[]>;
   checkpoints: Checkpoint[];
@@ -82,7 +84,7 @@ export const usePlayground = create<PlayState>()((set, get) => {
 
   return {
     config: structuredClone(defaultConfig), info: null, snap: null, history: [], running: false, error: null, engine: '', selection: null, speed: 2,
-    testOpen: false, testOpenedAt: null, frozen: [], ablated: {}, checkpoints: [],
+    testOpen: false, testOpenedAt: null, testLooks: {}, frozen: [], ablated: {}, checkpoints: [],
     start() {
       if (!get().info) get().configure(get().config);
     },
@@ -124,7 +126,12 @@ export const usePlayground = create<PlayState>()((set, get) => {
       get().send({ type: 'freeze', id, on });
     },
     openTest() {
-      set((s) => ({ testOpen: true, testOpenedAt: s.testOpenedAt ?? s.snap?.epoch ?? 0 }));
+      set((s) => {
+        const key = JSON.stringify(s.config.data);
+        const { data: _, ...model } = s.config;
+        const looks = new Set([...(s.testLooks[key] ?? []), JSON.stringify(model)]);
+        return { testOpen: true, testOpenedAt: s.testOpenedAt ?? s.snap?.epoch ?? 0, testLooks: { ...s.testLooks, [key]: [...looks] } };
+      });
       get().send({ type: 'test', open: true });
     },
     report: (split) => ask<SplitReport>({ type: 'report', split }),
@@ -149,7 +156,7 @@ export const usePlayground = create<PlayState>()((set, get) => {
       const run: Run = {
         id: newId(), name: name ?? describe(s.config), createdAt: new Date().toISOString(), lab: 'playground', config: structuredClone(s.config),
         architecture: architecture(info.graph), dataset: datasetLabel(s.config), seed: s.config.seed, params: analyzeGraph(info.graph).totalParams,
-        epochs: now.epoch, steps: now.step, durationMs: now.trainMs, engine: s.engine, task: info.task, history: get().history, testOpenedAt: s.testOpenedAt,
+        epochs: now.epoch, steps: now.step, durationMs: now.trainMs, engine: s.engine, task: info.task, history: get().history, testOpenedAt: s.testOpenedAt, testLooks: testLooks(s),
         final: {
           ...now.now,
           ...(test ? { test: test.classification?.nll ?? test.regression?.mse, testMetric: test.classification?.accuracy ?? test.regression?.rmse } : {}),
@@ -161,6 +168,8 @@ export const usePlayground = create<PlayState>()((set, get) => {
     },
   };
 });
+
+export const testLooks = (s: Pick<PlayState, 'config' | 'testLooks'>): number => s.testLooks[JSON.stringify(s.config.data)]?.length ?? 0;
 
 export const datasetLabel = (c: LabConfig): string =>
   c.data.kind === 'custom' ? 'Your points' : c.data.kind === 'csv' ? 'Imported CSV' : DATASETS.find((d) => d.kind === c.data.kind)!.label;

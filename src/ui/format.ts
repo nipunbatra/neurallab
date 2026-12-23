@@ -37,3 +37,12 @@ export function tickLabel(v: number): string {
   const s = a >= 10000 ? compact(a) : a < 0.001 ? a.toExponential(0) : String(+a.toPrecision(4));
   return v < 0 ? `−${s}` : s;
 }
+
+/** A number with n significant digits, so small values never collapse to 0.00. */
+export function sig(v: number, n = 2): string {
+  if (!Number.isFinite(v)) return '–';
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  const s = a < 1e-4 || a >= 1e5 ? v.toExponential(n - 1) : String(+v.toPrecision(n));
+  return s.replaceAll('-', '−').replace('e+', 'e');
+}
