@@ -53,7 +53,7 @@ export function Models({ loop }: { loop: Loop<TrainSnap> }) {
       <Panel title="Networks" note="Pick two to compare. Losses are measured on each network's own data. The test set stays closed in this lab.">
         {models.length === 0 ? <p className="muted">{loop.running || loop.busy ? 'Training three networks from different random starts.' : 'Train a family, or bring one in from the playground.'}</p> : (
           <div className="scroll-x"><table className="data">
-            <thead><tr><th>A</th><th>B</th><th>Name</th><th>Design</th><th className="n">Training loss</th><th className="n">Validation loss</th><th className="n">Validation {A ? metricName(A.config) : 'score'}</th><th /></tr></thead>
+            <thead><tr><th>A</th><th>B</th><th>Name</th><th>Design</th><th className="n">Training loss</th><th className="n">Validation loss</th><th className="n">Validation {A ? metricName(A.config) : 'score'}</th><th><span className="sr">Actions</span></th></tr></thead>
             <tbody>{models.map((m) => { const s = scores.get(m.id)!; return (
               <tr key={m.id}>
                 <td><input type="radio" name="pick-a" aria-label={`Use ${m.name} as A`} checked={m.id === a} onChange={() => pick('a', m.id)} /></td>
