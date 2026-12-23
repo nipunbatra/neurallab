@@ -78,10 +78,11 @@ function UnitView({ st, unit, snap, names }: { st: Stratum; unit: number; snap: 
   const cols = W?.shape[1] ?? 0;
   const incoming = W && unit < cols ? Array.from({ length: W.shape[0] }, (_, i) => ({ i, k: i * cols + unit })) : [];
   const health = snap.stats.find((q) => q.id === st.id);
-  const terms = incoming.slice(0, 4).map(({ i, k }, n) => `${n && W!.data[k] >= 0 ? '+' : W!.data[k] < 0 ? '-' : ''}${Math.abs(W!.data[k]).toFixed(2)}\\,${st.from[0] === strataInput(info!.graph) ? `x_{${i + 1}}` : `h_{${i + 1}}`}`).join(' ');
+  const terms = incoming.slice(0, 5).map(({ i, k }, n) => `${n && W!.data[k] >= 0 ? '+' : W!.data[k] < 0 ? '-' : ''}${Math.abs(W!.data[k]).toFixed(2)}\\,${st.from[0] === strataInput(info!.graph) ? `x_{${i + 1}}` : `h_{${i + 1}}`}`).join(' ');
   const act = st.detail.split(',')[0];
   return (
     <div className="unit-view">
+      {incoming.length > 0 && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}><Tex block>{`z = ${terms}${incoming.length > 5 ? '+ \\cdots' : ''} ${b ? `${b.data[unit] >= 0 ? '+' : '-'} ${Math.abs(b.data[unit]).toFixed(2)}` : ''}${act !== 'linear' ? `, \\quad a = \\mathrm{${act}}(z)` : ''}`}</Tex></div>}
       <div className="stack tight">
         <UnitMap data={f.data} offset={unit * G2} G={snap.unitSize} size={190} max={Math.max(Math.abs(lo), Math.abs(hi), 1e-9)} />
         <p className="small muted">Output across the input plane, from {fmt(lo)} to {fmt(hi)}.</p>
@@ -90,7 +91,6 @@ function UnitView({ st, unit, snap, names }: { st: Stratum; unit: number; snap: 
       </div>
       {incoming.length > 0 && (
         <div className="stack tight">
-          <Tex block>{`z = ${terms}${incoming.length > 4 ? '+ \\cdots' : ''} ${b ? `${b.data[unit] >= 0 ? '+' : '-'} ${Math.abs(b.data[unit]).toFixed(2)}` : ''}${act !== 'linear' ? `, \\quad a = \\mathrm{${act}}(z)` : ''}`}</Tex>
           <div className="scroll-x" style={{ maxHeight: 260, overflowY: 'auto' }}>
             <table className="data">
               <thead><tr><th>From</th><th className="n">Weight</th><th className="n">Gradient</th><th className="n">Last update</th></tr></thead>
