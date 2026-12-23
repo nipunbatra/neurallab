@@ -2,6 +2,8 @@
 
 A laboratory for machine learning and deep learning that runs entirely in your browser. Train networks, open them up, change a weight by hand and see what happens. Every number on screen comes from a computation on your own device. There is no server, no account and nothing to install.
 
+**Open it: <https://nipunbatra.github.io/neurallab/>**
+
 ![The playground: data settings, a trained network drawn layer by layer, its decision boundary and learning curves](docs/images/playground.png)
 
 ## What is inside
