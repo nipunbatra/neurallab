@@ -127,6 +127,7 @@ canvas, svg { display: block; }
 
 .page { padding: 0 1.1rem 2.5rem; min-width: 0; }
 .page-head { display: flex; align-items: flex-end; gap: 1rem 2rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.page-head > .grow { flex: 1 1 22rem; min-width: 0; }
 .page-head p { color: var(--ink-2); max-width: 72ch; margin-top: 0.2rem; }
 
 .lab-grid { display: grid; grid-template-columns: minmax(250px, 285px) minmax(0, 1fr); gap: 0.8rem; align-items: start; }

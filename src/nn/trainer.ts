@@ -65,6 +65,11 @@ export function lossTensor(kind: LossKind, out: Tensor, y: ArrayLike<number>): T
   }
 }
 
+/** The loss of raw outputs that were already computed, for example by another engine. */
+export function lossValue(kind: LossKind, out: Float64Array, y: ArrayLike<number>): number {
+  return y.length ? noGrad(() => lossTensor(kind, new Tensor(out, [y.length, out.length / y.length]), y).item()) : NaN;
+}
+
 export class Trainer {
   model: Model;
   opt: Optimizer;

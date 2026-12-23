@@ -166,6 +166,7 @@ export class TfTrainer {
   private lastLoss: tf.Scalar;
 
   constructor(spec: GraphSpec, seed: number, readonly loss: LossKind, readonly data: TfData, cfg: TrainConfig) {
+    if ((cfg.augment ?? 0) > 0) throw new Error('Input jitter is only available on the reference engine.');
     const bad = unsupportedNodes(spec);
     if (bad.length) throw new Error(`The accelerated engine cannot run these layers: ${bad.join(', ')}. Use the reference engine for this network.`);
     this.host = new Model(spec, seed);

@@ -29,7 +29,7 @@ export const DATASETS: DatasetInfo[] = [
   { kind: 'xor', label: 'XOR', task: 'classification', classes: 2, about: 'Opposite quadrants share a class. No single line works.' },
   { kind: 'moons', label: 'Two moons', task: 'classification', classes: 2, about: 'Interlocking crescents.' },
   { kind: 'circles', label: 'Concentric circles', task: 'classification', classes: 2, about: 'One class surrounds the other.' },
-  { kind: 'spirals', label: 'Spirals', task: 'classification', classes: 2, about: 'Two arms wound together. Needs width or depth.' },
+  { kind: 'spirals', label: 'Spirals', task: 'classification', classes: 2, about: 'Arms wound around each other, one for each class. Needs width or depth.' },
   { kind: 'gaussians', label: 'Gaussian mixture', task: 'classification', classes: 2, about: 'Each class is several blobs with different covariances.' },
   { kind: 'clusters', label: 'Many classes', task: 'classification', classes: 4, about: 'Blobs arranged around a ring, one class each.' },
   { kind: 'imbalance', label: 'Class imbalance', task: 'classification', classes: 2, about: 'One class is rare. Accuracy alone misleads.' },

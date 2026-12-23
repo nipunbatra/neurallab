@@ -1,0 +1,71 @@
+.arch-side { grid-column: span 5; display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.arch-stack { list-style: none; margin: 0; padding: 0; }
+.arch-layer { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }
+.arch-layer[data-open='true'] { border-color: var(--action); box-shadow: 0 0 0 1px var(--action); }
+.arch-layer[data-bad='true'] { border-color: var(--bad); }
+.arch-layer[data-frozen='true'], .arch-node[data-frozen='true'] rect:first-child { background: var(--sunk); fill: var(--sunk); stroke-dasharray: 5 4; border-style: dashed; }
+.arch-head { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.35rem 0.8rem 0.35rem 0.5rem; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 48px; }
+.arch-head:disabled { cursor: default; }
+.arch-head > svg { flex: none; }
+.arch-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: baseline; }
+.arch-name span { color: var(--ink-2); font-size: 0.9rem; }
+.arch-meta { text-align: right; font-size: 0.88rem; display: grid; flex: none; font-variant-numeric: tabular-nums; }
+.arch-body { padding: 0.2rem 0.9rem 0.8rem; border-top: 1px solid var(--line); display: grid; gap: 0.6rem; padding-top: 0.7rem; }
+.arch-error { color: var(--bad); margin: 0; padding: 0 0.9rem 0.6rem 3.4rem; font-size: 0.9rem; }
+.bad-text { color: var(--bad); }
+.arch-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.55rem 0.9rem; align-items: end; }
+.arch-add { display: flex; align-items: center; justify-content: center; width: 100%; height: 26px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 0.82rem; cursor: pointer; position: relative; }
+.arch-add::before { content: ''; position: absolute; left: 26px; top: 0; bottom: 0; width: 2px; background: var(--line-strong); }
+.arch-add span { opacity: 0.0; background: var(--panel); padding: 0 0.6rem; border-radius: 10px; }
+.arch-add:hover span, .arch-add:focus-visible span, li:last-child > .arch-add span { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+li:last-child > .arch-add::before { display: none; }
+@media (hover: none) { .arch-add span { opacity: 1; } }
+.glyph rect { fill: var(--c0); stroke: var(--panel); stroke-width: 0.8; }
+.glyph.bad path { stroke: var(--bad); stroke-width: 2.5; stroke-linecap: round; }
+.arch-wires { border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.7rem 0.5rem; margin: 0; max-height: 190px; overflow: auto; }
+.arch-wires legend { font-weight: 600; font-size: 0.88rem; padding: 0 0.3rem; }
+.arch-group h3 { font-size: 0.95rem; margin: 0.8rem 0 0.35rem; }
+.arch-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.45rem; }
+.arch-choice { display: grid; gap: 0.15rem; align-content: start; text-align: left; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--panel); color: var(--ink); padding: 0.5rem 0.65rem; font: inherit; cursor: pointer; }
+.arch-choice span { font-size: 0.83rem; color: var(--ink-2); line-height: 1.35; }
+.arch-choice:hover:not(:disabled) { border-color: var(--action); background: var(--sunk); }
+.arch-choice:disabled { background: var(--sunk); cursor: not-allowed; border-style: dashed; }
+.arch-choice:disabled b { color: var(--ink-3); }
+.arch-canvas svg { display: block; margin: 0 auto; touch-action: pan-x pan-y; user-select: none; }
+.arch-node > g { cursor: pointer; }
+.arch-node > g > rect { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.2; }
+.arch-node:hover > g > rect { stroke: var(--ink-3); }
+.arch-node[data-on='true'] > g > rect { stroke: var(--action); stroke-width: 2.4; }
+.arch-node[data-bad='true'] > g > rect { stroke: var(--bad); stroke-width: 2; }
+.arch-node[data-target='no'] { opacity: 0.4; }
+.arch-node[data-target='yes'] > g > rect { stroke: var(--c0); }
+.arch-node[data-target='over'] > g > rect { stroke: var(--c0); stroke-width: 3; }
+.arch-node > g:focus-visible { outline: none; }
+.arch-node > g:focus-visible > rect { stroke: var(--focus); stroke-width: 3; }
+.arch-node text { fill: var(--ink); font-size: 13.5px; }
+.arch-node text.t { font-weight: 650; }
+.arch-node text.s { fill: var(--ink-2); font-size: 12.5px; }
+.arch-port { fill: var(--panel); stroke: var(--ink-3); stroke-width: 1.6; }
+.arch-port-hit { fill: transparent; cursor: crosshair; touch-action: none; }
+.arch-node:hover .arch-port { fill: var(--c0); stroke: var(--c0); }
+.arch-edge .line { fill: none; stroke: var(--ink-3); stroke-width: 1.7; }
+.arch-edge .hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.arch-edge[data-near='true'] .line { stroke: var(--ink); stroke-width: 2.2; }
+.arch-edge:hover .line, .arch-edge[data-on='true'] .line { stroke: var(--c3); stroke-width: 2.6; }
+.arch-tip { fill: var(--ink-3); }
+.arch-cut { cursor: pointer; }
+.arch-cut circle { fill: var(--bad); }
+.arch-cut path { stroke: var(--panel); stroke-width: 2.2; stroke-linecap: round; }
+.arch-wire { stroke: var(--c0); stroke-width: 2.4; stroke-dasharray: 6 4; fill: none; pointer-events: none; }
+.arch-grads { display: grid; gap: 0.1rem; }
+.arch-grads > div { display: grid; grid-template-columns: 5.2rem 1fr 4.4rem; gap: 0.7rem; align-items: center; min-height: 24px; font-size: 0.88rem; }
+.arch-grads .track { position: relative; height: 24px; margin: 0 8px; }
+.arch-grads .track:not(.axis)::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+.arch-grads .track i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.arch-grads .track b { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--c0); box-shadow: 0 0 0 2px var(--panel); transition: left 0.15s linear; }
+.arch-grads small { position: absolute; transform: translateX(-50%); color: var(--ink-2); font-size: 0.78rem; }
+.arch-grads .val { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .arch-side { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .arch-meta .muted { display: none; } .arch-head { gap: 0.45rem; } }
+@media (prefers-reduced-motion: reduce) { .arch-grads .track b { transition: none; } }
+.arch-chevron { flex: none; fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

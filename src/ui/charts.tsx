@@ -87,9 +87,13 @@ export function LineChart(p: {
     const m = p.yDomain ? 4 : 0.02;
     return PAD.t + ih - Math.max(-m, Math.min(1 + m, (u - y0) / (y1 - y0))) * ih;
   };
-  const logTicks = (lo: number, hi: number, n: number) => ticks(lo, hi, Math.min(n, Math.max(1, Math.ceil(hi - lo)))).filter((v) => hi - lo < 1.5 || Number.isInteger(+v.toFixed(6))).map((v) => 10 ** v);
+  // Less than about a decade and a half needs marks between the powers of ten, at round values.
+  const between = (lo: number, hi: number) => { for (const m of [[1, 2, 5], [1, 2, 3, 4, 5, 6, 8]]) { const v: number[] = []; for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) for (const k of m) { const t = Math.log10(k) + e; if (t >= lo - 1e-9 && t <= hi + 1e-9) v.push(+(k * 10 ** e).toPrecision(3)); } if (v.length >= 2) return v; } return []; };
+  const logTicks = (lo: number, hi: number, n: number) => (hi - lo < 1.8 && between(lo, hi).length >= 2) ? between(lo, hi) : ticks(lo, hi, Math.min(n, Math.max(1, Math.ceil(hi - lo)))).filter((v) => hi - lo < 1.5 || Number.isInteger(+v.toFixed(6))).map((v) => 10 ** v);
   const yt = p.logY ? logTicks(y0, y1, 5) : ticks(y0, y1, H < 150 ? 3 : 5);
-  const xt = p.logX ? logTicks(x0, x1, 6) : ticks(x0, x1, W < 340 ? 4 : 6);
+  // Epochs, layers and counts have no halves, so an axis whose data are all whole numbers only shows whole numbers.
+  const whole = p.series.every((s) => { for (let i = 0; i < s.x.length; i += Math.max(1, Math.floor(s.x.length / 50))) if (!Number.isInteger(s.x[i])) return false; return true; });
+  const xt = p.logX ? logTicks(x0, x1, 6) : ticks(x0, x1, W < 340 ? 4 : 6).filter((v) => !whole || Number.isInteger(+v.toFixed(6)));
 
   const path = (s: Series) => {
     const n = s.x.length;

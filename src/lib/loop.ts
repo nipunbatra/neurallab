@@ -30,6 +30,8 @@ export function useLoop<S, C = unknown>(create: () => Worker, config: C, o: { me
   const opts = useRef(o);
   opts.current = o;
   const [state, set] = useState({ snap: null as S | null, running: false, done: false, error: null as string | null, busy: 'Starting' as string | null, ms: 0 });
+  const live = useRef(false);
+  live.current = state.running;
   const post = useCallback((m: LoopRequest) => worker.current?.postMessage(m), []);
   const key = JSON.stringify(config);
   const played = useRef(false);
@@ -55,16 +57,14 @@ export function useLoop<S, C = unknown>(create: () => Worker, config: C, o: { me
       else set((s) => ({ ...s, error: m.message, running: false, busy: null }));
     };
     w.onerror = (e) => set((s) => ({ ...s, error: e.message || 'The worker stopped unexpectedly. Reload the page.', running: false, busy: null }));
-    return () => { w.terminate(); worker.current = null; waiting.current.clear(); };
+    return () => { w.terminate(); worker.current = null; waiting.current.clear(); played.current = false; };
   }, []);
 
   useEffect(() => {
     if (o.paused) return;
-    set((s) => {
-      post({ type: 'configure', config: JSON.parse(key), play: s.running || (!!opts.current.autoplay && !played.current) });
-      played.current = true;
-      return { ...s, busy: s.snap ? s.busy : 'Preparing' };
-    });
+    post({ type: 'configure', config: JSON.parse(key), play: live.current || (!!opts.current.autoplay && !played.current) });
+    played.current = true;
+    set((s) => ({ ...s, busy: s.snap ? s.busy : 'Preparing' }));
   }, [key, o.paused]);
 
   const api = useMemo(() => ({
