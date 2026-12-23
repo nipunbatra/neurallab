@@ -2,7 +2,8 @@ import { analyzeGraph, type GraphSpec, type NodeSpec } from '../nn/layers';
 import { pyId, pythonData, pythonSchedule, type ExportJob } from './common';
 
 const ACT: Record<string, string> = {
-  linear: '"linear"', relu: '"relu"', leakyRelu: 'lambda t: keras.activations.leaky_relu(t, 0.01)', elu: '"elu"', gelu: 'lambda t: keras.activations.gelu(t, approximate=False)',
+  linear: '"linear"', relu: '"relu"', leakyRelu: 'lambda t: keras.activations.leaky_relu(t, 0.01)', elu: '"elu"', // Written out, because TensorFlow's own exact GELU rounds √2 to 32 bits.
+  gelu: 'lambda t: 0.5 * t * (1 + keras.ops.erf(t / 2**0.5))',
   silu: '"silu"', tanh: '"tanh"', sigmoid: '"sigmoid"', softplus: '"softplus"', sin: 'keras.ops.sin',
 };
 
@@ -64,7 +65,10 @@ export function kerasModel(g: GraphSpec, reg = '', augment = 0): { code: string;
       case 'rnn': {
         const cls = { rnn: 'SimpleRNN', gru: 'GRU', lstm: 'LSTM' }[n.cell!];
         if (n.cell === 'lstm') throw new Error('Keras LSTM layers keep one bias vector where NeuralLab keeps two, so this model cannot be exported faithfully. Use the PyTorch export.');
-        call(`layers.${cls}(${n.units}, return_sequences=${n.returnSequences ? 'True' : 'False'}, recurrent_initializer="glorot_uniform")`);
+        // Glorot limits for each gate on its own. Keras would count all three gates of a GRU as one wide layer.
+        const D = a.nodes[n.id].inShapes[0].at(-1)!;
+        const glorot = (from: number) => n.cell === 'rnn' ? '"glorot_uniform"' : `keras.initializers.VarianceScaling(${from + 3 * n.units!} / ${from + n.units!}, "fan_avg", "uniform")`;
+        call(`layers.${cls}(${n.units}, return_sequences=${n.returnSequences ? 'True' : 'False'}, kernel_initializer=${glorot(D)}, recurrent_initializer=${glorot(n.units!)})`);
         if (n.cell === 'rnn') set(id, [w('W'), w('U'), `${w('b')} + ${w('c')}`]);
         else {
           // Keras orders the GRU gates update, reset, candidate; NeuralLab follows PyTorch: reset, update, candidate.
@@ -101,13 +105,14 @@ export function toKeras(job: ExportJob): string {
   const clip = t.clip === 'norm' ? `, global_clipnorm=${t.clipLimit}` : t.clip === 'value' ? `, clipvalue=${t.clipLimit}` : '';
   const optim: Record<string, string> = {
     sgd: `keras.optimizers.SGD(rate${clip})`, momentum: `keras.optimizers.SGD(rate, momentum=${o.momentum}${clip})`, nesterov: `keras.optimizers.SGD(rate, momentum=${o.momentum}, nesterov=True${clip})`,
-    rmsprop: `keras.optimizers.RMSprop(rate, rho=${o.beta2}, epsilon=${o.eps}${clip})`, adam: `keras.optimizers.Adam(rate, ${o.beta1}, ${o.beta2}, ${o.eps}${clip})`,
+    rmsprop: `keras.optimizers.RMSprop(rate, rho=${o.beta2}, epsilon=${o.eps ** 2}${clip})`, adam: `keras.optimizers.Adam(rate, ${o.beta1}, ${o.beta2}, ${o.eps}${clip})`,
     adamw: `keras.optimizers.AdamW(rate, weight_decay=${o.weightDecay}, beta_1=${o.beta1}, beta_2=${o.beta2}, epsilon=${o.eps}${clip})`,
   };
   const lossPy: Record<string, string> = {
     binaryCrossEntropy: 'keras.losses.BinaryCrossentropy(from_logits=True)', crossEntropy: 'keras.losses.SparseCategoricalCrossentropy(from_logits=True)',
     mse: 'keras.losses.MeanSquaredError()', huber: 'keras.losses.Huber(1.0)', gaussianNLL: 'gaussian_nll',
   };
+  const notes = kerasNotes(job);
   const metric = loss === 'binaryCrossEntropy' ? 'keras.metrics.BinaryAccuracy("accuracy", threshold=0.0)' : cls ? 'keras.metrics.SparseCategoricalAccuracy("accuracy")' : loss === 'gaussianNLL' ? '' : 'keras.metrics.RootMeanSquaredError("rmse")';
   return `"""${job.title}
 
@@ -116,7 +121,7 @@ architecture, loss and optimizer as the browser experiment; initialization and
 shuffling use Keras' random generator. To start from the browser's weights:
 
     python experiment_keras.py [weights.json]
-"""
+${notes.length ? `\nKnown differences from the browser run:\n${notes.map((n) => foldText(`- ${n}`)).join('\n')}\n` : ''}"""
 import json
 import math
 import sys
@@ -178,12 +183,20 @@ ${o.kind === 'adamw' ? '    optimizer.exclude_from_weight_decay(var_names=["bias
 `;
 }
 
+const foldText = (t: string, width = 78): string => t.split(' ').reduce((lines, w) => {
+  if (`${lines[lines.length - 1]} ${w}`.trim().length > width) lines.push(`  ${w}`);
+  else lines[lines.length - 1] = `${lines[lines.length - 1]}${lines[lines.length - 1] ? ' ' : ''}${w}`;
+  return lines;
+}, ['']).join('\n');
+
 export function kerasNotes(job: ExportJob): string[] {
   const o = job.cfg.train.optimizer;
   const n: string[] = [];
-  if (o.kind === 'rmsprop') n.push('Keras puts ε inside the square root of RMSProp; NeuralLab and PyTorch add it outside. The difference matters only when gradients are tiny.');
-  if (o.kind === 'adam' || o.kind === 'adamw') n.push('Keras scales Adam’s ε by the bias correction, so the first few steps differ at the level of ε.');
+  if (o.kind === 'rmsprop') n.push('Keras puts epsilon inside the square root of RMSProp, where NeuralLab and PyTorch add it outside. The export squares it to compensate; what remains matters only for gradients near epsilon.');
+  if (o.kind === 'adam' || o.kind === 'adamw') n.push('Keras applies Adam’s bias correction to epsilon as well, so steps with tiny gradients differ slightly.');
   if ((o.kind === 'momentum' || o.kind === 'nesterov') && job.cfg.train.schedule !== 'constant') n.push('Keras folds the learning rate into the momentum buffer, so a changing schedule gives slightly different steps.');
+  if (job.graph.nodes.some((q) => q.type === 'batchnorm')) n.push('Keras averages the plain batch variance for later predictions; NeuralLab and PyTorch average the unbiased one, larger by n / (n - 1). With small batches the predictions differ visibly.');
+  if (o.kind !== 'adamw' && o.weightDecay > 0 && job.cfg.train.clip !== 'none') n.push('Keras clips the weight decay together with the gradient; NeuralLab and PyTorch add the decay after clipping. While clipping is active, the runs drift apart.');
   if (o.weightDecay > 0 || job.cfg.train.l1 > 0) n.push('Keras reports the penalty as part of the loss; NeuralLab reports the data loss alone.');
   return n;
 }

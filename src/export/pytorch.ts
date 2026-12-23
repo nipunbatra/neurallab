@@ -28,11 +28,17 @@ const HELPERS = {
         return total // 2, total - total // 2
     (t, b), (l, r) = side(x.shape[2]), side(x.shape[3])
     return F.pad(x, (l, r, t, b))`,
+  glorot: `def glorot(layer):
+    """NeuralLab's start for attention and feed-forward weights: Glorot uniform, zero bias."""
+    nn.init.xavier_uniform_(layer.weight)
+    if layer.bias is not None:
+        nn.init.zeros_(layer.bias)
+    return layer`,
   attention: `class SelfAttention(nn.Module):
     def __init__(self, dim, heads, causal, bias=True):
         super().__init__()
         self.heads, self.causal = heads, causal
-        self.q, self.k, self.v, self.o = (nn.Linear(dim, dim, bias=bias) for _ in range(4))
+        self.q, self.k, self.v, self.o = (glorot(nn.Linear(dim, dim, bias=bias)) for _ in range(4))
 
     def forward(self, x):
         B, T, D = x.shape
@@ -47,7 +53,7 @@ const HELPERS = {
         super().__init__()
         self.attn = SelfAttention(dim, heads, causal, bias)
         self.norm1, self.norm2 = nn.LayerNorm(dim), nn.LayerNorm(dim)
-        self.w1, self.w2 = nn.Linear(dim, ff), nn.Linear(ff, dim)
+        self.w1, self.w2 = glorot(nn.Linear(dim, ff)), glorot(nn.Linear(ff, dim))
         self.act, self.norm_first, self.drop = act, norm_first, nn.Dropout(dropout)
 
     def forward(self, x):
@@ -134,18 +140,18 @@ export function torchModule(g: GraphSpec, name = 'Net'): { helpers: string[]; co
         }
         break;
       case 'rnn':
-        def.push(`self.${id} = nn.${n.cell!.toUpperCase()}(${D}, ${n.units}, batch_first=True)`, `nn.init.xavier_uniform_(self.${id}.weight_ih_l0)`, `nn.init.xavier_uniform_(self.${id}.weight_hh_l0)`);
+        def.push(`self.${id} = nn.${n.cell!.toUpperCase()}(${D}, ${n.units}, batch_first=True)`, ...['weight_ih_l0', 'weight_hh_l0'].map((w) => n.cell === 'rnn' ? `nn.init.xavier_uniform_(self.${id}.${w})` : `for w in self.${id}.${w}.data.chunk(${n.cell === 'gru' ? 3 : 4}): nn.init.xavier_uniform_(w)  # one start per gate`), `nn.init.zeros_(self.${id}.bias_ih_l0)`, `nn.init.zeros_(self.${id}.bias_hh_l0)`);
         copy(`${id}.weight_ih_l0`, `${n.id}/W`, '.T'); copy(`${id}.weight_hh_l0`, `${n.id}/U`, '.T'); copy(`${id}.bias_ih_l0`, `${n.id}/b`); copy(`${id}.bias_hh_l0`, `${n.id}/c`);
         put(`self.${id}(${x[0]})[0]${n.returnSequences ? '' : '[:, -1]'}`);
         break;
       case 'attention':
-        helpers.add('attention');
+        helpers.add('glorot'); helpers.add('attention');
         def.push(`self.${id} = SelfAttention(${D}, ${n.heads}, causal=${n.causal ? 'True' : 'False'}, bias=${py(n.useBias)})`);
         for (const k of 'qkvo') linear(`${id}.${k}`, `W${k}`, `b${k}`);
         put(`self.${id}(${x[0]})`);
         break;
       case 'transformer':
-        helpers.add('attention'); helpers.add('block');
+        helpers.add('glorot'); helpers.add('attention'); helpers.add('block');
         def.push(`self.${id} = TransformerBlock(${D}, ${n.heads}, ${n.ff}, ${n.causal ? 'True' : 'False'}, ${LAMBDA[n.activation ?? 'gelu']}, ${n.normFirst === false ? 'False' : 'True'}, ${n.rate ?? 0}, bias=${py(n.useBias)})`);
         for (const k of 'qkvo') linear(`${id}.attn.${k}`, `W${k}`, `b${k}`);
         for (const k of [1, 2]) { copy(`${id}.norm${k}.weight`, `${n.id}/gamma${k}`); copy(`${id}.norm${k}.bias`, `${n.id}/beta${k}`); linear(`${id}.w${k}`, `W${k}`, `b${k}`); }
@@ -156,7 +162,7 @@ export function torchModule(g: GraphSpec, name = 'Net'): { helpers: string[]; co
     if (n.frozen && a.nodes[n.id].params.length) frozen.push(`for p in self.${id}.parameters(): p.requires_grad_(False)`);
   }
   return {
-    helpers: (['same', 'sinusoid', 'attention', 'block'] as const).filter((h) => helpers.has(h)).map((h) => HELPERS[h]),
+    helpers: (['same', 'sinusoid', 'glorot', 'attention', 'block'] as const).filter((h) => helpers.has(h)).map((h) => HELPERS[h]),
     code: `class ${name}(nn.Module):
     def __init__(self):
         super().__init__()
