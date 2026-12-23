@@ -78,6 +78,15 @@ export default function Verification() {
           })}</tbody></table></div>}
         <p className="small muted">Results depend on the device. Graphics processors add numbers in a different order and with fewer digits, so long training runs drift apart from the reference even when every single step is right. Compare averages over seeds, not the last digits of one run. The playground, the lessons and most labs use the 64-bit reference engine and repeat exactly.</p>
       </Panel>
+      <Panel title="Data and software in this app">
+        <ul className="plain-list">
+          <li><b>Handwritten digits.</b> 7,000 images chosen from MNIST by Yann LeCun, Corinna Cortes and Christopher Burges, shared under CC BY-SA 3.0.</li>
+          <li><b>Household electricity.</b> Hourly means for 2009, computed from “Individual household electric power consumption” by Georges Hebrail and Alice Berard, UCI Machine Learning Repository, CC BY 4.0.</li>
+          <li><b>Karate club.</b> The friendship network recorded by Wayne Zachary in 1977.</li>
+          <li><b>Practice text and synthetic data.</b> Written or generated for this project.</li>
+          <li><b>Software.</b> React, TensorFlow.js (accelerated image networks only), KaTeX, umap-js, Zustand and idb-keyval. The typeface is Atkinson Hyperlegible Next.</li>
+        </ul>
+      </Panel>
     </Lab>
   );
 }

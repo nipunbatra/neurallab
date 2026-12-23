@@ -7,3 +7,4 @@ table.verify td { vertical-align: top; }
 .verify-cols > div { display: grid; gap: 0.75rem; min-width: 0; }
 @media (max-width: 900px) { .verify-cols { grid-template-columns: minmax(0, 1fr); } }
 .verify + p, .scroll-x + p { margin-top: 0.7rem; }
+.plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.45rem; max-width: 78ch; }

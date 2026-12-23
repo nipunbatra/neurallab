@@ -5,6 +5,9 @@
   "description": "A browser-native laboratory for machine learning and deep learning. Every number is computed on your device.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
